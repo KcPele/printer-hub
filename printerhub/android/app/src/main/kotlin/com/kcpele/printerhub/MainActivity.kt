@@ -308,10 +308,23 @@ class MainActivity : FlutterActivity() {
         // A name without an ending gets one from what the file is, so the
         // app knows how to print it.
         if (known.contains('.')) return known.replace('/', '-')
+        // The same kinds as mimeTypeOfName in lib/print/documents.dart.
         val ending = when (contentResolver.getType(uri)) {
             "application/pdf" -> ".pdf"
             "image/jpeg" -> ".jpg"
             "image/png" -> ".png"
+            "application/msword" -> ".doc"
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> ".docx"
+            "application/vnd.oasis.opendocument.text" -> ".odt"
+            "application/rtf" -> ".rtf"
+            "text/plain" -> ".txt"
+            "application/vnd.ms-excel" -> ".xls"
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> ".xlsx"
+            "application/vnd.oasis.opendocument.spreadsheet" -> ".ods"
+            "text/csv" -> ".csv"
+            "application/vnd.ms-powerpoint" -> ".ppt"
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> ".pptx"
+            "application/vnd.oasis.opendocument.presentation" -> ".odp"
             else -> ""
         }
         return known.replace('/', '-') + ending
