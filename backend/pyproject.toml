@@ -89,6 +89,7 @@ asyncio_default_test_loop_scope = "session"
 addopts = "-q --strict-markers"
 markers = [
     "integration: needs a real external service beyond Postgres and Redis (MinIO)",
+    "libreoffice: converts with a real LibreOffice; skipped where soffice is not installed",
 ]
 filterwarnings = ["error::DeprecationWarning:app.*"]
 

@@ -5,7 +5,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import structlog
-from arq import Retry, cron
+from arq import Retry, cron, func
 from arq.connections import RedisSettings
 
 from app.adapters.email import get_email_sender
@@ -18,6 +18,7 @@ from app.core.logging import configure_logging
 from app.core.tasks import get_task_queue
 from app.modules.auth import email_codes
 from app.modules.auth import service as auth
+from app.modules.conversions import service as conversions
 from app.modules.documents import service as documents
 from app.modules.notifications import service as notifications
 from app.modules.organizations import service as organizations
@@ -88,8 +89,20 @@ async def delete_stored_objects(_ctx: dict[str, Any], keys: list[str]) -> None:
         await storage.delete(key)
 
 
+CONVERT_TIMEOUT_SECONDS = 1800
+
+
+async def convert_document(_ctx: dict[str, Any], conversion_id: str) -> None:
+    """Make the PDF of an uploaded Office file. Failures are recorded, never retried."""
+    await conversions.run(get_session_factory(), uuid.UUID(conversion_id))
+
+
 async def purge_expired_documents(_ctx: dict[str, Any]) -> int:
-    """Delete documents past their retention time, with their stored files (FR-DOC-008)."""
+    """Delete documents past their retention time, with their stored files (FR-DOC-008).
+
+    Conversions are cleaned up here too, every quarter hour, so one whose task died
+    stops counting as running within the hour.
+    """
     total = 0
     while True:
         async with session_scope(get_session_factory()) as session:
@@ -99,6 +112,12 @@ async def purge_expired_documents(_ctx: dict[str, Any]) -> int:
             break
     if total:
         log.info("documents_purged", count=total)
+    while True:
+        async with session_scope(get_session_factory()) as session:
+            changed = await conversions.purge(session)
+        if changed == 0:
+            break
+        log.info("conversions_purged", count=changed)
     return total
 
 
@@ -121,7 +140,13 @@ async def _shutdown(_ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [push_notification, send_email, delete_stored_objects]
+    functions: ClassVar[list[Any]] = [
+        push_notification,
+        send_email,
+        delete_stored_objects,
+        # A conversion has its own time limit; this one is only a backstop.
+        func(cast("WorkerCoroutine", convert_document), timeout=CONVERT_TIMEOUT_SECONDS),
+    ]
     cron_jobs: ClassVar[list[Any]] = [
         cron(cast("WorkerCoroutine", purge_expired_documents), minute={5, 20, 35, 50}),
         cron(cast("WorkerCoroutine", purge_expired_records), hour=3, minute=40),
