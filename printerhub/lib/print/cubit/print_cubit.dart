@@ -247,10 +247,12 @@ class PrintCubit extends Cubit<PrintState> {
   ///
   /// The choices are the ones in place once it is read: saved settings may
   /// have been applied meanwhile. Nothing is shown when [superseded] says
-  /// something else has been asked for since.
+  /// something else has been asked for since. A file that cannot be read is
+  /// a problem, or what [unreadable] does instead.
   Future<void> _read(
     PickedDocument document, {
     bool Function()? superseded,
+    void Function()? unreadable,
   }) async {
     bool gone() => isClosed || (superseded?.call() ?? false);
     try {
@@ -266,6 +268,7 @@ class PrintCubit extends Cubit<PrintState> {
       );
     } on Object {
       if (gone()) return;
+      if (unreadable != null) return unreadable();
       emit(
         PrintState(
           problem: PrintProblem.unreadableFile,
@@ -344,7 +347,16 @@ class PrintCubit extends Cubit<PrintState> {
     }
     if (outcome case ConversionDone(:final pdf)) {
       final converted = PickedDocument.fromFile(pdf);
-      await _read(converted, superseded: () => stopped);
+      await _read(
+        converted,
+        superseded: () => stopped,
+        // The original goes as it is, as with a conversion that failed.
+        unreadable: () => _sendAsIs(
+          document,
+          state.choices,
+          converted: 'conversion.unreadable',
+        ),
+      );
       done();
       if (stopped) return;
       final preview = state.preview;

@@ -317,7 +317,7 @@ void main() {
     );
 
     blocTest<PrintCubit, PrintState>(
-      'says when the PDF made cannot be read',
+      'sends the file as it is when the PDF made cannot be read',
       setUp: () => backend.picker.next = office(),
       build: () => build(canConvert: true),
       act: (cubit) async {
@@ -326,7 +326,14 @@ void main() {
         await cubit.convert();
       },
       skip: 3,
-      expect: () => [const PrintState(problem: PrintProblem.unreadableFile)],
+      expect: () => [
+        on(PrintStep.ready)
+            .having((s) => s.document!.name, 'name', 'Budget.docx')
+            .having((s) => s.asIs, 'as it is', isTrue)
+            .having((s) => s.converted, 'converted', 'conversion.unreadable')
+            .having((s) => s.problem, 'problem', isNull),
+      ],
+      verify: (_) => expect(kept.kept, isEmpty),
     );
 
     test('goes on when the PDF cannot be kept', () async {
