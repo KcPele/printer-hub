@@ -224,6 +224,16 @@ async def run(
     convert: Converter = soffice_convert,
 ) -> None:
     """Convert one queued conversion. The input object is deleted whatever happens."""
+    # Every line logged on the way, LibreOffice's warnings too, says which conversion.
+    with structlog.contextvars.bound_contextvars(conversion_id=str(conversion_id)):
+        await _run(session_factory, conversion_id, convert)
+
+
+async def _run(
+    session_factory: async_sessionmaker[AsyncSession],
+    conversion_id: uuid.UUID,
+    convert: Converter,
+) -> None:
     async with session_scope(session_factory) as session:
         conversion = await session.get(Conversion, conversion_id, with_for_update=True)
         if conversion is None or conversion.status is not ConversionStatus.QUEUED:
@@ -242,7 +252,11 @@ async def run(
         source.parent.mkdir()
         out_dir.mkdir()
         try:
-            await storage.download_to(in_key, source)
+            try:
+                await storage.download_to(in_key, source)
+            except FileNotFoundError:
+                # The upload is gone (deleted, or never kept): nothing to convert.
+                raise ConversionFailed("conversion.unreadable") from None
             pdf = await convert(source, out_dir)
             if not pdf.is_file():
                 raise ConversionFailed("conversion.unreadable")
@@ -250,15 +264,16 @@ async def run(
             await storage.upload_from(pdf, out_key, content_type="application/pdf")
         except ConversionFailed as failure:
             error_code = failure.code
-        except FileNotFoundError:
-            # The upload is gone (deleted, or never kept): nothing to convert.
-            error_code = "conversion.unreadable"
         except Exception:
             # Not the file's fault, but the person must not wait for the cleanup to free them.
-            log.exception("conversion_crashed", conversion_id=str(conversion_id))
+            log.exception("conversion_crashed")
             error_code = "conversion.unreadable"
         finally:
-            await storage.delete(in_key)
+            try:
+                await storage.delete(in_key)
+            except Exception:
+                # The outcome is still recorded; the purge deletes the key with the row.
+                log.exception("conversion_input_not_deleted")
 
     async with session_scope(session_factory) as session:
         conversion = await session.get(Conversion, conversion_id, with_for_update=True)
@@ -275,7 +290,7 @@ async def run(
             conversion.status = ConversionStatus.FAILED
             conversion.error_code = error_code
         conversion.expires_at = datetime.now(UTC) + FINISHED_LIFETIME
-    log.info("conversion_finished", conversion_id=str(conversion_id), error_code=error_code)
+    log.info("conversion_finished", error_code=error_code)
 
 
 async def purge(session: AsyncSession, *, batch_size: int = 200) -> int:

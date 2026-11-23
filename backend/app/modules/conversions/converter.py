@@ -120,16 +120,21 @@ async def soffice_convert(source: Path, out_dir: Path) -> Path:
             str(out_dir),
             str(source),
         ]
-        process = await asyncio.create_subprocess_exec(
-            *command,
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-            start_new_session=True,
-            preexec_fn=_limit_memory(settings.convert_memory_bytes),
-            env=_environment(Path(profile)),
-            cwd=profile,
-        )
+        try:
+            process = await asyncio.create_subprocess_exec(
+                *command,
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
+                start_new_session=True,
+                preexec_fn=_limit_memory(settings.convert_memory_bytes),
+                env=_environment(Path(profile)),
+                cwd=profile,
+            )
+        except FileNotFoundError:
+            # The image is missing LibreOffice: no conversion can work until it is fixed.
+            log.error("conversion_converter_missing", path=settings.soffice_path)
+            raise ConversionFailed("conversion.unreadable") from None
         try:
             output, _ = await asyncio.wait_for(
                 process.communicate(), settings.convert_timeout_seconds

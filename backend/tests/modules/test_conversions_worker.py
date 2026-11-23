@@ -5,9 +5,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import structlog
 from anyio import Path as AsyncPath
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from structlog.testing import capture_logs
 
 from app import worker
 from app.adapters.storage.memory import MemoryStorage
@@ -350,6 +352,21 @@ async def test_soffice_profile_blocks_links_and_macros(
     assert '<prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true' in profile
 
 
+async def test_soffice_missing_is_logged_as_an_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, work: tuple[Path, Path]
+) -> None:
+    missing = str(tmp_path / "no-soffice-here")
+    monkeypatch.setattr(get_settings(), "soffice_path", missing)
+
+    with capture_logs() as logs, pytest.raises(ConversionFailed) as raised:
+        await soffice_convert(*work)
+
+    assert raised.value.code == "conversion.unreadable"
+    assert {"event": "conversion_converter_missing", "log_level": "error", "path": missing} in [
+        {key: entry.get(key) for key in ("event", "log_level", "path")} for entry in logs
+    ]
+
+
 async def test_run_names_the_file_by_its_declared_type(
     session: AsyncSession,
     session_factory: async_sessionmaker[AsyncSession],
@@ -369,6 +386,48 @@ async def test_run_names_the_file_by_its_declared_type(
     await conversions.run(session_factory, conversion.id, convert)
 
     assert names == ["document.txt"]
+
+
+async def test_run_logs_carry_the_conversion_id(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    storage: MemoryStorage,
+) -> None:
+    conversion = await _conversion(session)
+    storage.put_bytes(conversion.input_key, b"hello")
+    bound: list[object] = []
+
+    async def convert(source: Path, out_dir: Path) -> Path:
+        bound.append(structlog.contextvars.get_contextvars().get("conversion_id"))
+        return await _writes_pdf(source, out_dir)
+
+    await conversions.run(session_factory, conversion.id, convert)
+
+    assert bound == [str(conversion.id)]
+    assert "conversion_id" not in structlog.contextvars.get_contextvars()
+
+
+async def test_run_finishes_when_the_input_cannot_be_deleted(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    storage: MemoryStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    conversion = await _conversion(session)
+    storage.put_bytes(conversion.input_key, b"hello")
+
+    async def broken_delete(_key: str) -> None:
+        raise OSError("storage is down")
+
+    monkeypatch.setattr(storage, "delete", broken_delete)
+
+    await conversions.run(session_factory, conversion.id, _writes_pdf)
+
+    await session.refresh(conversion)
+    assert conversion.status is ConversionStatus.DONE
+    assert conversion.output_key == conversions.output_key(
+        conversion.organization_id, conversion.id
+    )
 
 
 async def test_worker_task_waits_its_turn_without_holding_a_worker_slot(
