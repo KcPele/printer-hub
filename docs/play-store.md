@@ -72,7 +72,9 @@ service, and **deletable on request**:
   sent to our server and **processed there** (app functionality), not
   shared, and **deleted after processing** (the original as soon as the
   conversion finishes, the PDF about an hour after it is made; anything
-  from a conversion that never starts or stops partway, within a day). The app asks once
+  from a conversion that never starts or stops partway, within about a
+  day; the file's name, type, and size stay with the conversion record
+  until it is removed with them). The app asks once
   before the first file is sent. The privacy policy section "Files we
   convert for you" must be live before a build with this ships.
 - **App activity:** print, scan, and copy history (app functionality).

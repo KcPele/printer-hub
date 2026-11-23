@@ -90,11 +90,13 @@ function PrivacyPage() {
 					The file you sent is removed from our servers as soon as the
 					conversion finishes, and the PDF made about an hour after it is made.
 					If a conversion never starts or stops partway, everything is removed
-					within a day. Your phone keeps that PDF as a document in your account,
-					like any other file the app makes. Conversion is switched off in a
-					workspace that keeps documents on devices only. We do not read these
-					files except to convert them. Turning a PDF into a Word, Excel or
-					PowerPoint file is not offered.
+					within about a day. Until then the conversion's record keeps the
+					file's name, type and size, and it is removed with the files. Your
+					phone keeps that PDF as a document in your account, like any other
+					file the app makes. Conversion is switched off in a workspace that
+					keeps documents on devices only. We do not read these files except to
+					convert them. Turning a PDF into a Word, Excel or PowerPoint file is
+					not offered.
 				</p>
 			</LegalSection>
 
