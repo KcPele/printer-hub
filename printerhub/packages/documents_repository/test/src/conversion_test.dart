@@ -185,6 +185,62 @@ void main() {
     );
   });
 
+  group('while waiting for the workspace', () {
+    /// Fails the next [times] polls as if the network dropped.
+    void dropPolls(int times) {
+      final inner = api.handler;
+      var dropped = 0;
+      api.handler = (request) async {
+        if (request.method == 'GET' && dropped < times) {
+          dropped++;
+          throw const SocketException('blip');
+        }
+        return await inner(request);
+      };
+    }
+
+    test('asks again after a few dropped answers in a row', () async {
+      dropPolls(3);
+
+      final progress = await convert().toList();
+
+      expect(progress.last, isA<ConversionDone>());
+    });
+
+    test('gives up after a fourth dropped answer in a row', () async {
+      dropPolls(4);
+
+      final progress = await convert().toList();
+
+      expect(
+        (progress.last as ConversionFailed).code,
+        'conversion.unreachable',
+      );
+      expect(polled, 0);
+    });
+
+    test('counts only the dropped answers in a row', () async {
+      polls = [
+        detail('queued'),
+        detail('queued'),
+        detail('done', url: 'https://storage.example.com/pdf?signature=down'),
+      ];
+      final inner = api.handler;
+      var asked = 0;
+      api.handler = (request) async {
+        // Two answers dropped either side of one that arrives.
+        if (request.method == 'GET' && {0, 1, 3, 4}.contains(asked++)) {
+          throw const SocketException('blip');
+        }
+        return await inner(request);
+      };
+
+      final progress = await convert().toList();
+
+      expect(progress.last, isA<ConversionDone>());
+    });
+  });
+
   test('says when the file cannot be sent or fetched', () async {
     storage.broken = true;
     expect(

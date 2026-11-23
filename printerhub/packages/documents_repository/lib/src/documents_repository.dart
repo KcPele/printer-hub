@@ -293,15 +293,24 @@ class DocumentsRepository {
           ),
         );
         report(const ConversionWorking());
+        // Answers lost in a row while waiting; a few are a blip, not an end.
+        var dropped = 0;
         while (!cancelled) {
           await Future<void>.delayed(every);
           if (cancelled) break;
-          final detail = await apiCall(
-            () => _client.api.conversions.getConversion(
-              orgId: organizationId,
-              conversionId: created.id,
-            ),
-          );
+          final ConversionDetail detail;
+          try {
+            detail = await apiCall(
+              () => _client.api.conversions.getConversion(
+                orgId: organizationId,
+                conversionId: created.id,
+              ),
+            );
+          } on ApiUnreachable {
+            if (++dropped > _droppedPollsAllowed) rethrow;
+            continue;
+          }
+          dropped = 0;
           if (detail.status == ConversionStatus.failed) {
             report(ConversionFailed(detail.errorCode ?? 'conversion.failed'));
             break;
@@ -345,6 +354,10 @@ class DocumentsRepository {
       };
     return controller.stream;
   }
+
+  /// How many answers in a row may be lost while a conversion is waited
+  /// for before it ends as unreachable.
+  static const _droppedPollsAllowed = 3;
 
   static String _withoutEnding(String name) {
     final safe = name.replaceAll(RegExp(r'[\\/]'), '-');
