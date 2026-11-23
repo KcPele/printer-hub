@@ -1,6 +1,5 @@
 """Office files converted to PDF on the server. The worker does the converting."""
 
-import re
 import tempfile
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -37,7 +36,6 @@ FINISHED_LIFETIME = timedelta(hours=1)
 # Longer than the worker task's own limit, so only a conversion whose task died is caught.
 STUCK_AFTER = timedelta(minutes=40)
 _ACTIVE = (ConversionStatus.QUEUED, ConversionStatus.CONVERTING)
-_EXTENSION = re.compile(r"\.[A-Za-z0-9]{1,10}")
 
 
 def allowed(flags: dict[str, bool], settings: OrganizationSettings) -> bool:
@@ -210,13 +208,14 @@ def download_link(conversion: Conversion) -> tuple[str, datetime] | None:
     return url, datetime.now(UTC) + timedelta(seconds=ttl)
 
 
-def _local_name(file_name: str) -> str:
-    """The name the file is converted under: ours, keeping only a plain extension.
+def _local_name(mime_type: str) -> str:
+    """The name the file is converted under, its ending from the declared type.
 
-    The person's own name never reaches the command line, so it cannot pass for an option.
+    LibreOffice picks its import filter from the ending, so the person's own
+    name decides nothing: a `text/plain` file called `page.html` is read as text.
+    Nor does that name reach the command line, where it could pass for an option.
     """
-    suffix = Path(file_name).suffix
-    return "document" + (suffix if _EXTENSION.fullmatch(suffix) else "")
+    return f"document.{CONVERTIBLE_TYPES[mime_type]}"
 
 
 async def run(
@@ -232,7 +231,7 @@ async def run(
         conversion.status = ConversionStatus.CONVERTING
         in_key = conversion.input_key
         out_key = output_key(conversion.organization_id, conversion.id)
-        name = _local_name(conversion.file_name)
+        name = _local_name(conversion.mime_type)
 
     storage = get_object_storage()
     error_code: str | None = None

@@ -21,11 +21,49 @@ type Converter = Callable[[Path, Path], Awaitable[Path]]
 # One LibreOffice at a time in this process: each takes hundreds of megabytes.
 _SLOT = asyncio.Semaphore(1)
 
+# The settings each run's fresh profile starts with, as LibreOffice's own
+# registrymodifications.xcu. A document is converted, never trusted:
+# - Writer and Calc never update links on loading (Writer: 0 always, 1 on
+#   request, 2 never; Calc: 0 always, 1 never, 2 on request), so a linked
+#   section or sheet cannot pull a file from this machine into the PDF.
+# - BlockUntrustedRefererLinks: nothing the document points at is fetched,
+#   since no location is trusted. This is what stops a linked picture in a
+#   .docx or .odt reaching out over the network.
+# - Macros: Very High security (3), no trusted locations, and none run at all.
+# The paths are LibreOffice's (officecfg/registry/schema), checked against 25.2.
+_PROFILE = """<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" \
+xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Office.Writer/Content/Update">\
+<prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+<item oor:path="/org.openoffice.Office.Calc/Content/Update">\
+<prop oor:name="Link" oor:op="fuse"><value>1</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting">\
+<prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting">\
+<prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting">\
+<prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting">\
+<prop oor:name="SecureURL" oor:op="fuse"><value/></prop></item>
+</oor:items>
+"""
+
 
 class ConversionFailed(Exception):
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+
+
+def _environment(home: Path) -> dict[str, str]:
+    # Only what LibreOffice needs: none of the app's settings, which hold its secrets.
+    return {
+        "PATH": os.environ.get("PATH", os.defpath),
+        "HOME": str(home),
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+    }
 
 
 def _limit_memory(limit_bytes: int) -> Callable[[], None]:
@@ -48,6 +86,9 @@ async def soffice_convert(source: Path, out_dir: Path) -> Path:
     """Convert `source` into `out_dir` and return the PDF, or raise `ConversionFailed`."""
     settings = get_settings()
     with tempfile.TemporaryDirectory(prefix="printerhub-soffice-") as profile:
+        user = Path(profile) / "user"
+        user.mkdir()
+        (user / "registrymodifications.xcu").write_text(_PROFILE)
         command = [
             settings.soffice_path,
             "--headless",
@@ -70,6 +111,8 @@ async def soffice_convert(source: Path, out_dir: Path) -> Path:
                 stderr=asyncio.subprocess.STDOUT,
                 start_new_session=True,
                 preexec_fn=_limit_memory(settings.convert_memory_bytes),
+                env=_environment(Path(profile)),
+                cwd=profile,
             )
             try:
                 output, _ = await asyncio.wait_for(

@@ -305,3 +305,63 @@ async def test_soffice_converts_docx(tmp_path: Path) -> None:
     pdf = await soffice_convert(source, out_dir)
 
     assert pdf.read_bytes().startswith(b"%PDF")
+
+
+async def test_soffice_runs_without_the_apps_settings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, work: tuple[Path, Path]
+) -> None:
+    monkeypatch.setenv("PRINTERHUB_SECRET_KEY", "not-for-libreoffice")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "nor-this")
+    dump = tmp_path / "env.txt"
+    script = f'env > "{dump}"; {_WRITES_PDF}'
+    monkeypatch.setattr(get_settings(), "soffice_path", _fake_soffice(tmp_path, script))
+
+    await soffice_convert(*work)
+
+    seen = dict(line.split("=", 1) for line in dump.read_text().splitlines() if "=" in line)
+    assert not [key for key in seen if key.startswith("PRINTERHUB_")]
+    assert set(seen) - {"PATH", "HOME", "LANG", "LC_ALL", "PWD", "SHLVL", "_"} == set()
+    assert seen["HOME"] != str(Path.home())
+
+
+async def test_soffice_profile_blocks_links_and_macros(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, work: tuple[Path, Path]
+) -> None:
+    copy = tmp_path / "profile.xcu"
+    # Copies the profile it was given before the run's directory is removed.
+    script = (
+        'for arg; do case "$arg" in -env:UserInstallation=file://*) '
+        'profile="${arg#-env:UserInstallation=file://}";; esac; done; '
+        f'cp "$profile/user/registrymodifications.xcu" "{copy}"; {_WRITES_PDF}'
+    )
+    monkeypatch.setattr(get_settings(), "soffice_path", _fake_soffice(tmp_path, script))
+
+    await soffice_convert(*work)
+
+    profile = copy.read_text()
+    assert '<item oor:path="/org.openoffice.Office.Writer/Content/Update">' in profile
+    assert '<item oor:path="/org.openoffice.Office.Calc/Content/Update">' in profile
+    assert '<prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true' in profile
+    assert '<prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3' in profile
+    assert '<prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true' in profile
+
+
+async def test_run_names_the_file_by_its_declared_type(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    storage: MemoryStorage,
+) -> None:
+    conversion = await _conversion(session)
+    conversion.file_name = "page.html"
+    conversion.mime_type = "text/plain"
+    await session.flush()
+    storage.put_bytes(conversion.input_key, b"<h1>hello</h1>")
+    names: list[str] = []
+
+    async def convert(source: Path, out_dir: Path) -> Path:
+        names.append(source.name)
+        return await _writes_pdf(source, out_dir)
+
+    await conversions.run(session_factory, conversion.id, convert)
+
+    assert names == ["document.txt"]
