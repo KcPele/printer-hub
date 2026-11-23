@@ -101,15 +101,8 @@ class ConvertCubit extends Cubit<ToolState> {
           name: document.name,
           mimeType: document.mimeType,
         )
-        .listen(
-          (progress) => last = progress,
-          onError: (Object _) {
-            last = const ConversionFailed('conversion.failed');
-            _end();
-          },
-          onDone: _end,
-          cancelOnError: true,
-        );
+        // Every failure comes as progress: the stream carries no errors.
+        .listen((progress) => last = progress, onDone: _end);
     // Cancelled, or the screen went: the conversion was stopped there.
     if (await ended.future || isClosed) return;
     _conversion = null;
