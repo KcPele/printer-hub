@@ -3173,6 +3173,26 @@
     "@documentPrint": {
         "description": "Menu entry that prints a document kept in the workspace"
     },
+    "convertQuestionTitle": "Make a PDF on our server?",
+    "@convertQuestionTitle": {
+        "description": "Title of the sheet asking before a file is sent to the server to be made into a PDF"
+    },
+    "convertQuestionBody": "To print this file, PrinterHub sends it to its server to be made into a PDF. It is deleted within an hour.",
+    "@convertQuestionBody": {
+        "description": "Explains that the file goes to the server and is deleted within an hour"
+    },
+    "convertQuestionConvert": "Convert",
+    "@convertQuestionConvert": {
+        "description": "Button that agrees to the file being converted on the server"
+    },
+    "convertQuestionAsIs": "Send as it is",
+    "@convertQuestionAsIs": {
+        "description": "Button that sends the file to the printer without converting it"
+    },
+    "convertQuestionCancel": "Cancel",
+    "@convertQuestionCancel": {
+        "description": "Button that closes the conversion question without converting"
+    },
     "printerChoiceTitle": "Which printer?",
     "@printerChoiceTitle": {
         "description": "Title of the sheet that asks which printer to use"

@@ -42,11 +42,13 @@ MockPreferencesRepository emptyPreferences({
   int? textSizePercent = 100,
   bool onboardingCompleted = false,
   String? activeOrganizationId,
+  bool convertAgreed = false,
 }) {
   final repository = MockPreferencesRepository();
   var theme = themeName;
   var welcomed = onboardingCompleted;
   var organization = activeOrganizationId;
+  var agreed = convertAgreed;
   when(() => repository.themeName).thenAnswer((_) => theme);
   when(() => repository.saveThemeName(any())).thenAnswer((invocation) async {
     theme = invocation.positionalArguments.single as String;
@@ -65,6 +67,8 @@ MockPreferencesRepository emptyPreferences({
       });
   when(() => repository.onboardingCompleted).thenAnswer((_) => welcomed);
   when(repository.completeOnboarding).thenAnswer((_) async => welcomed = true);
+  when(() => repository.convertAgreed).thenAnswer((_) => agreed);
+  when(repository.agreeToConvert).thenAnswer((_) async => agreed = true);
   when(() => repository.activeOrganizationId).thenAnswer((_) => organization);
   when(() => repository.saveActiveOrganizationId(any()))
       .thenAnswer((invocation) async {

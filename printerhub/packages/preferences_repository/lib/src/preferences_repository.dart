@@ -12,6 +12,7 @@ class PreferencesRepository {
   static const String _textSizeKey = 'app_text_size';
   static const String _onboardingKey = 'onboarding_completed';
   static const String _organizationKey = 'active_organization_id';
+  static const String _convertKey = 'convert_agreed';
 
   /// Opens the device's preferences and loads them into memory.
   static Future<PreferencesRepository> open() async {
@@ -23,6 +24,7 @@ class PreferencesRepository {
           _textSizeKey,
           _onboardingKey,
           _organizationKey,
+          _convertKey,
         },
       ),
     );
@@ -60,6 +62,13 @@ class PreferencesRepository {
 
   /// Remembers that the welcome screens have been seen.
   Future<void> completeOnboarding() => _store.setBool(_onboardingKey, true);
+
+  /// Whether the person agreed that a file may be sent to the server to be
+  /// made into a PDF.
+  bool get convertAgreed => _store.getBool(_convertKey) ?? false;
+
+  /// Remembers that the person agreed to files being converted on the server.
+  Future<void> agreeToConvert() => _store.setBool(_convertKey, true);
 
   /// The workspace last used on this device, or null.
   String? get activeOrganizationId => _store.getString(_organizationKey);

@@ -72,6 +72,16 @@ void main() {
       expect(second.onboardingCompleted, isTrue);
     });
 
+    test('asks about converting on the server until agreed', () async {
+      final repository = await PreferencesRepository.open();
+      expect(repository.convertAgreed, isFalse);
+
+      await repository.agreeToConvert();
+
+      expect(repository.convertAgreed, isTrue);
+      expect((await PreferencesRepository.open()).convertAgreed, isTrue);
+    });
+
     test('remembers the workspace in use, and forgets it', () async {
       final repository = await PreferencesRepository.open();
       expect(repository.activeOrganizationId, isNull);
