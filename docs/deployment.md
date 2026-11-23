@@ -97,6 +97,14 @@ An account with an unverified address can do everything except see and accept in
 | `PRINTERHUB_LOG_LEVEL` | `INFO` | |
 | `WEB_CONCURRENCY` | `1` | Number of API processes. |
 | `PRINTERHUB_EMBEDDED_WORKER` | `true` | Set `false` only when running the worker as its own container. |
+| `PRINTERHUB_MAX_CONVERT_SIZE_BYTES` | `52428800` | Largest Office file accepted for conversion to PDF (50 MB). |
+| `PRINTERHUB_CONVERT_TIMEOUT_SECONDS` | `120` | One conversion is stopped after this long. |
+| `PRINTERHUB_CONVERT_MEMORY_BYTES` | `1073741824` | Address-space cap on each LibreOffice process (1 GB, Linux only). |
+| `PRINTERHUB_SOFFICE_PATH` | `soffice` | The LibreOffice command. The image has it on the path. |
+
+### LibreOffice in the image
+
+The image installs LibreOffice (Writer, Calc and Impress, without the interface) and the fonts that keep Word, Excel and PowerPoint layouts: the worker converts Office files to PDF by running it, one conversion at a time. It adds about 650 MB of disk to the image (425 MB before, 1.08 GB after; 97 MB and 271 MB as pulled), and a conversion can use up to the memory cap above, so give the container at least 2 GB of memory.
 
 ## The web app
 
