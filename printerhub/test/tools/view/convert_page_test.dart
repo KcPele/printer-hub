@@ -70,6 +70,26 @@ void main() {
     expect(backend.conversionList, isEmpty);
   });
 
+  testWidgets('offers Cancel while it works, which goes back to choosing', (
+    tester,
+  ) async {
+    await tester.pumpApp(
+      const ConvertPage(),
+      backend: backend,
+      preferencesRepository: emptyPreferences(convertAgreed: true),
+    );
+    expect(find.text('Cancel'), findsNothing);
+
+    await tester.tap(find.text('Choose a file'));
+    await tester.pump();
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+
+    expect(find.text('Cancel'), findsNothing);
+    expect(find.text('Your PDF is ready'), findsNothing);
+    expect(find.text('Choose a file'), findsOneWidget);
+  });
+
   testWidgets('says what to choose when it is not an Office file', (
     tester,
   ) async {

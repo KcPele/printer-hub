@@ -2867,6 +2867,10 @@
     "@toolsChooseAnother": {
         "description": "Button that starts a tool again with another file"
     },
+    "toolsCancel": "Cancel",
+    "@toolsCancel": {
+        "description": "Button under a tool's wait that stops the work and goes back to choosing a file"
+    },
     "toolsCopy": "Copy the text",
     "@toolsCopy": {
         "description": "Button that copies the extracted text"

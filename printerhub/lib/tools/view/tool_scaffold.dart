@@ -17,6 +17,7 @@ class ToolScaffold extends StatelessWidget {
     required this.onChoose,
     required this.result,
     this.made = const {},
+    this.onCancel,
     super.key,
   });
 
@@ -26,6 +27,9 @@ class ToolScaffold extends StatelessWidget {
   final String chooseLabel;
   final ToolState state;
   final VoidCallback onChoose;
+
+  /// Stops the work while it is under way. Null offers no way to stop it.
+  final VoidCallback? onCancel;
 
   /// What is shown once the tool is done, above "choose another".
   final List<Widget> result;
@@ -86,6 +90,13 @@ class ToolScaffold extends StatelessWidget {
                   loading: working,
                   onPressed: onChoose,
                 ),
+                if (working && onCancel != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  TextButton(
+                    onPressed: onCancel,
+                    child: Text(l10n.toolsCancel),
+                  ),
+                ],
                 if (made.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xxl),
                   RecentDocuments(

@@ -123,6 +123,53 @@ void main() {
     expect(cubit.state, const ToolState());
   });
 
+  group('while the workspace converts', () {
+    /// Longer than the repository waits before it asks how it went.
+    const pastAPoll = Duration(milliseconds: 1700);
+
+    /// Until the file is on the server and the conversion has started.
+    Future<void> started() async {
+      while (backend.conversionList.firstOrNull?['status'] != 'queued') {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+
+    test('is cancelled, back to choosing, and asks no more', () async {
+      final cubit = build();
+      final making = cubit.choose();
+      await started();
+
+      await cubit.cancel();
+      await making;
+
+      expect(cubit.state, const ToolState());
+      await Future<void>.delayed(pastAPoll);
+      expect(backend.conversionList.single['status'], 'queued');
+      expect(kept.kept, isEmpty);
+    });
+
+    test('stops when the screen closes', () async {
+      final cubit = build();
+      final making = cubit.choose();
+      await started();
+
+      await cubit.close();
+      await making;
+
+      await Future<void>.delayed(pastAPoll);
+      expect(backend.conversionList.single['status'], 'queued');
+      expect(kept.kept, isEmpty);
+    });
+
+    test('a cancel with nothing running changes nothing', () async {
+      final cubit = build();
+
+      await cubit.cancel();
+
+      expect(cubit.state, const ToolState());
+    });
+  });
+
   test('says nothing once the screen has gone', () async {
     final cubit = build();
     final making = cubit.choose();

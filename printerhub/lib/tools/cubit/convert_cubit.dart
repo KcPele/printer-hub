@@ -28,6 +28,11 @@ class ConvertCubit extends Cubit<ToolState> {
   final Future<bool> Function() _agree;
   bool _busy = false;
 
+  /// The conversion under way, and what ends the wait for it: true when
+  /// it was stopped.
+  StreamSubscription<ConversionProgress>? _conversion;
+  Completer<bool>? _ended;
+
   /// Asks for a file and makes a PDF of it.
   Future<void> choose() async {
     if (_busy) return;
@@ -50,6 +55,33 @@ class ConvertCubit extends Cubit<ToolState> {
     }
   }
 
+  /// Stops the conversion under way and goes back to choosing a file.
+  Future<void> cancel() async {
+    if (await _stop() && !isClosed) emit(const ToolState());
+  }
+
+  /// Stops the conversion under way, if there is one. True when there was.
+  Future<bool> _stop() async {
+    if (_conversion == null) return false;
+    // The repository stops asking, and starts nothing more on the server.
+    final cancelling = _conversion!.cancel();
+    _conversion = null;
+    _end(stopped: true);
+    await cancelling;
+    return true;
+  }
+
+  void _end({bool stopped = false}) {
+    final ended = _ended;
+    if (ended != null && !ended.isCompleted) ended.complete(stopped);
+  }
+
+  @override
+  Future<void> close() async {
+    await _stop();
+    await super.close();
+  }
+
   Future<void> _work(PickedDocument? document) async {
     if (document == null || isClosed) return;
     final name = nameWithoutEnding(document.name);
@@ -61,20 +93,28 @@ class ConvertCubit extends Cubit<ToolState> {
     emit(ToolState(status: ToolStatus.working, name: name));
 
     ConversionProgress? last;
-    try {
-      await for (final progress in _documentsRepository.convertToPdf(
-        organizationId: _organizationId,
-        file: File(document.path),
-        name: document.name,
-        mimeType: document.mimeType,
-      )) {
-        last = progress;
-      }
-    } on Object {
-      last = const ConversionFailed('conversion.failed');
-    }
-    if (isClosed) return;
-    if (last case ConversionDone(:final pdf)) {
+    final ended = _ended = Completer<bool>();
+    _conversion = _documentsRepository
+        .convertToPdf(
+          organizationId: _organizationId,
+          file: File(document.path),
+          name: document.name,
+          mimeType: document.mimeType,
+        )
+        .listen(
+          (progress) => last = progress,
+          onError: (Object _) {
+            last = const ConversionFailed('conversion.failed');
+            _end();
+          },
+          onDone: _end,
+          cancelOnError: true,
+        );
+    // Cancelled, or the screen went: the conversion was stopped there.
+    if (await ended.future || isClosed) return;
+    _conversion = null;
+    final outcome = last;
+    if (outcome case ConversionDone(:final pdf)) {
       emit(ToolState(status: ToolStatus.done, name: name, files: [pdf]));
       // Another file can be chosen while this one is being kept.
       _busy = false;
@@ -91,7 +131,9 @@ class ConvertCubit extends Cubit<ToolState> {
       emit(
         ToolState(
           name: name,
-          failure: last is ConversionFailed ? last.code : 'conversion.failed',
+          failure: outcome is ConversionFailed
+              ? outcome.code
+              : 'conversion.failed',
         ),
       );
     }

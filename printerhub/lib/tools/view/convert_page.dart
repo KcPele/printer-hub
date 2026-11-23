@@ -71,6 +71,7 @@ class ConvertView extends StatelessWidget {
       chooseLabel: l10n.toolsChooseOffice,
       state: state,
       onChoose: cubit.choose,
+      onCancel: cubit.cancel,
       made: const {DocumentSources.convertedPdf},
       result: [
         const SizedBox(height: AppSpacing.xl),
