@@ -88,4 +88,35 @@ void main() {
     expect(failure(null, ''), 'The printer refused the job.');
     expect(PrintWords.failure(l10n, null), 'The printer refused the job.');
   });
+
+  test('a file sent as it is that the printer refused or gave up on says '
+      'what kind it was', () {
+    String failure(String code, String? sentAsIs) => PrintWords.failure(
+      l10n,
+      PrintProgress(PrintStage.failed, errorCode: code),
+      sentAsIs: sentAsIs,
+    );
+
+    for (final code in ['print.format_not_supported', 'ipp.job-aborted']) {
+      expect(
+        failure(code, 'Photos.ZIP'),
+        "The printer doesn't print .zip files.",
+        reason: code,
+      );
+    }
+    // A print of a PDF or picture keeps its own words.
+    expect(failure('ipp.job-aborted', null), contains('gave up'));
+    expect(
+      failure('print.format_not_supported', null),
+      contains('cannot take'),
+    );
+    // With no ending there is no kind to name.
+    expect(failure('ipp.job-aborted', 'README'), contains('gave up'));
+    expect(failure('ipp.job-aborted', 'notes.'), contains('gave up'));
+    // Another failure is worded as ever.
+    expect(
+      failure('print.unreachable', 'Photos.zip'),
+      contains('did not answer'),
+    );
+  });
 }

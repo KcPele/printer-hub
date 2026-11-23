@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
@@ -380,6 +381,75 @@ void main() {
       expect(cubit.state.step, PrintStep.ready);
       expect(cubit.state.asIs, isTrue);
       expect(cubit.state.converted, isNull);
+      expect(kept.kept, isEmpty);
+    });
+
+    test('keeps settings applied while it was being converted', () async {
+      backend.picker.next = office();
+      final cubit = build(canConvert: true);
+      addTearDown(cubit.close);
+      await cubit.choose();
+
+      final started = cubit.stream.firstWhere(
+        (s) => s.step == PrintStep.converting,
+      );
+      final converting = cubit.convert();
+      await started;
+      cubit.startFrom(const PrintChoices(copies: 4));
+      await converting;
+
+      expect(cubit.state.step, PrintStep.ready);
+      expect(cubit.state.document!.name, 'Budget.pdf');
+      expect(cubit.state.choices.copies, 4);
+    });
+
+    test('keeps settings applied while it was being converted, when it '
+        'could not be', () async {
+      backend
+        ..picker.next = office()
+        ..conversionFails = 'conversion.unreadable';
+      final cubit = build(canConvert: true);
+      addTearDown(cubit.close);
+      await cubit.choose();
+
+      final started = cubit.stream.firstWhere(
+        (s) => s.step == PrintStep.converting,
+      );
+      final converting = cubit.convert();
+      await started;
+      cubit.use(const PrintChoices(copies: 3, color: 'monochrome'));
+      await converting;
+
+      expect(cubit.state.asIs, isTrue);
+      expect(cubit.state.converted, 'conversion.unreadable');
+      expect(cubit.state.choices.copies, 3);
+      expect(cubit.state.choices.color, 'monochrome');
+    });
+
+    test('sends it as it is when asked to while the PDF is being read, and '
+        'does not then show the PDF', () async {
+      final asked = Completer<void>();
+      final read = Completer<DocumentPreview>();
+      backend
+        ..picker.next = office()
+        ..documents = PrintDocuments(
+          picker: backend.picker,
+          renderer: _HeldRenderer(asked, read.future),
+        );
+      final cubit = build(canConvert: true);
+      addTearDown(cubit.close);
+      await cubit.choose();
+
+      final converting = cubit.convert();
+      await asked.future;
+      expect(cubit.state.step, PrintStep.converting);
+      cubit.sendAsIs();
+      read.complete(const DocumentPreview(pageCount: 2));
+      await converting;
+
+      expect(cubit.state.step, PrintStep.ready);
+      expect(cubit.state.asIs, isTrue);
+      expect(cubit.state.document!.name, 'Budget.docx');
       expect(kept.kept, isEmpty);
     });
 
@@ -942,4 +1012,19 @@ void main() {
       expect(pages(2), isNot(pages(3)));
     });
   });
+}
+
+/// A renderer that says when a preview is asked for, and gives it when the
+/// test says.
+class _HeldRenderer extends FakePageRenderer {
+  new(this._asked, this._preview);
+
+  final Completer<void> _asked;
+  final Future<DocumentPreview> _preview;
+
+  @override
+  Future<DocumentPreview> preview(PickedDocument document) {
+    _asked.complete();
+    return _preview;
+  }
 }

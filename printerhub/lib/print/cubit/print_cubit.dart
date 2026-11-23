@@ -225,7 +225,7 @@ class PrintCubit extends Cubit<PrintState> {
         ),
       );
       if (document.drawable) {
-        await _read(document, choices);
+        await _read(document);
       } else if (document.isOffice && _canConvert) {
         // Whether it may go to the server is the person's to say.
         emit(
@@ -244,20 +244,28 @@ class PrintCubit extends Cubit<PrintState> {
   }
 
   /// Reads [document], a file the phone can draw, and shows it ready.
-  Future<void> _read(PickedDocument document, PrintChoices choices) async {
+  ///
+  /// The choices are the ones in place once it is read: saved settings may
+  /// have been applied meanwhile. Nothing is shown when [superseded] says
+  /// something else has been asked for since.
+  Future<void> _read(
+    PickedDocument document, {
+    bool Function()? superseded,
+  }) async {
+    bool gone() => isClosed || (superseded?.call() ?? false);
     try {
       final preview = await _documents.renderer.preview(document);
-      if (isClosed) return;
+      if (gone()) return;
       emit(
         PrintState(
           step: PrintStep.ready,
           document: document,
           preview: preview,
-          choices: choices,
+          choices: state.choices,
         ),
       );
     } on Object {
-      if (isClosed) return;
+      if (gone()) return;
       emit(
         PrintState(
           problem: PrintProblem.unreadableFile,
@@ -314,19 +322,31 @@ class PrintCubit extends Cubit<PrintState> {
           },
         );
     var stopped = false;
-    _stopConverting = () {
+    void stop() {
       stopped = true;
-      _stopConverting = null;
       unawaited(conversion.cancel());
       if (!finished.isCompleted) finished.complete();
-    };
+    }
+
+    final handle = stop;
+
+    // Held until the PDF is shown: "Send as it is instead" is on the screen
+    // until then, and wins over a PDF that arrives after it.
+    _stopConverting = handle;
+    void done() {
+      if (identical(_stopConverting, handle)) _stopConverting = null;
+    }
 
     final outcome = await finished.future;
-    _stopConverting = null;
-    if (isClosed || stopped) return;
+    if (isClosed || stopped) {
+      done();
+      return;
+    }
     if (outcome case ConversionDone(:final pdf)) {
       final converted = PickedDocument.fromFile(pdf);
-      await _read(converted, choices);
+      await _read(converted, superseded: () => stopped);
+      done();
+      if (stopped) return;
       final preview = state.preview;
       if (state.document == converted && preview != null) {
         // Kept like anything the app makes; the print does not wait on it,
@@ -335,10 +355,13 @@ class PrintCubit extends Cubit<PrintState> {
       }
     } else {
       // A conversion that ended without saying how is one that failed.
+      done();
       final code = outcome is ConversionFailed
           ? outcome.code
           : 'conversion.failed';
-      _sendAsIs(document, choices, converted: code);
+      // The choices as they are now: saved settings may have been applied
+      // while it was converting.
+      _sendAsIs(document, state.choices, converted: code);
     }
   }
 

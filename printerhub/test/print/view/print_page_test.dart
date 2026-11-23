@@ -133,7 +133,7 @@ void main() {
       await pump(tester);
 
       expect(find.text('What would you like to print?'), findsOneWidget);
-      expect(find.text('Choose a PDF or a picture from your phone.'), findsOne);
+      expect(find.text('Choose a file from your phone.'), findsOne);
     });
 
     testWidgets('opens on a document handed to it', (tester) async {

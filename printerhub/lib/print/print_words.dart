@@ -76,7 +76,8 @@ abstract final class PrintWords {
   }
 
   /// Why a print did not finish. [sentAsIs] is the name of a file sent
-  /// to the printer untouched, so a refusal can say what kind it was.
+  /// to the printer untouched, so a refusal, or a job the printer gave up
+  /// on, can say what kind of file it was.
   static String failure(
     AppLocalizations l10n,
     PrintProgress? progress, {
@@ -100,9 +101,9 @@ abstract final class PrintWords {
   }) {
     final ending = _ending(sentAsIs);
     return switch (code) {
-      'print.format_not_supported' when ending != null => l10n.printFailedKind(
-        ending,
-      ),
+      // A file sent as it is that the printer refused, or gave up on.
+      'print.format_not_supported' ||
+      'ipp.job-aborted' when ending != null => l10n.printFailedKind(ending),
       'print.unreachable' => l10n.printFailedUnreachable,
       'print.needs_password' => l10n.printFailedNeedsPassword,
       'print.not_available' => l10n.printFailedNotAvailable,

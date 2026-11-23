@@ -925,7 +925,7 @@
     "@printChooseTitle": {
         "description": "Heading before a file is chosen"
     },
-    "printChooseBody": "Choose a PDF or a picture from your phone.",
+    "printChooseBody": "Choose a file from your phone.",
     "@printChooseBody": {
         "description": "Under the choose-a-file heading"
     },
