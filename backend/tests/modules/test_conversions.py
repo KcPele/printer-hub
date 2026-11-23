@@ -236,3 +236,20 @@ async def test_feature_flags_report_office_convert_off_when_local_only(
 
     assert on.json()["flags"]["office_convert"] is True
     assert off.json()["flags"]["office_convert"] is False
+
+
+async def test_second_start_is_busy_while_another_is_active(
+    client: httpx.AsyncClient, session: AsyncSession, storage: MemoryStorage
+) -> None:
+    scene = await _scene(session)
+    first = await _create(client, scene)
+    second = await _create(client, scene)
+    storage.put_bytes(_in_key(scene, first), b"x" * 1234)
+    storage.put_bytes(_in_key(scene, second), b"x" * 1234)
+
+    started = await client.post(f"{_url(scene)}/{first['id']}/start", headers=scene.headers)
+    refused = await client.post(f"{_url(scene)}/{second['id']}/start", headers=scene.headers)
+
+    assert started.json()["status"] == "queued"
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "conversion.busy"

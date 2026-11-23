@@ -58,6 +58,27 @@ async def get(session: AsyncSession, ctx: OrgContext, conversion_id: uuid.UUID) 
     return conversion
 
 
+async def _ensure_not_busy(
+    session: AsyncSession, ctx: OrgContext, *, excluding: uuid.UUID | None = None
+) -> None:
+    """One conversion at a time per person, however many they have registered."""
+    stmt = (
+        select(func.count())
+        .select_from(Conversion)
+        .where(
+            Conversion.organization_id == ctx.organization.id,
+            Conversion.user_id == ctx.user.id,
+            Conversion.status.in_(_ACTIVE),
+        )
+    )
+    if excluding is not None:
+        stmt = stmt.where(Conversion.id != excluding)
+    if await session.scalar(stmt):
+        raise ConflictError(
+            "conversion.busy", "Another conversion is still running. Wait for it to finish."
+        )
+
+
 async def _check_may_create(
     session: AsyncSession, ctx: OrgContext, payload: ConversionCreate
 ) -> None:
@@ -78,19 +99,7 @@ async def _check_may_create(
         raise ValidationFailedError(
             "conversion.too_large", f"Files to convert can be at most {limit // (1024 * 1024)} MB."
         )
-    active = await session.scalar(
-        select(func.count())
-        .select_from(Conversion)
-        .where(
-            Conversion.organization_id == ctx.organization.id,
-            Conversion.user_id == ctx.user.id,
-            Conversion.status.in_(_ACTIVE),
-        )
-    )
-    if active:
-        raise ConflictError(
-            "conversion.busy", "Another conversion is still running. Wait for it to finish."
-        )
+    await _ensure_not_busy(session, ctx)
 
 
 async def create(
@@ -169,6 +178,7 @@ async def start(session: AsyncSession, ctx: OrgContext, conversion: Conversion) 
             f"The uploaded file is {stored.size_bytes} bytes; "
             f"{conversion.size_bytes} were declared.",
         )
+    await _ensure_not_busy(session, ctx, excluding=conversion.id)
     conversion.status = ConversionStatus.QUEUED
     conversion.started_at = datetime.now(UTC)
     await session.flush()
