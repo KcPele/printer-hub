@@ -96,6 +96,31 @@ void main() {
       );
     });
 
+    test('asIs sends the listed type', () {
+      const docx =
+          'application/vnd.openxmlformats-officedocument.wordprocessingml'
+          '.document';
+      expect(
+        choosePrintFormat(
+          _printer(formats: [docx, pwg]),
+          sourceType: docx,
+          asIs: true,
+        ),
+        const DirectFormat(docx),
+      );
+    });
+
+    test('asIs falls back to octet-stream', () {
+      expect(
+        choosePrintFormat(
+          _printer(formats: [pdf, pwg, urf]),
+          sourceType: 'application/msword',
+          asIs: true,
+        ),
+        const DirectFormat('application/octet-stream'),
+      );
+    });
+
     test('draws the pages for a printer that does not read PDF', () {
       final choice = choosePrintFormat(
         _printer(

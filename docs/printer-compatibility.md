@@ -40,6 +40,10 @@ For raster, pages are drawn at 300 dpi when the printer offers it, otherwise the
 
 On the phone, pages are drawn by `PrintingPageRenderer` (`printerhub/lib/print/platform/`), a page at a time, and the same class hands a document to the system print dialog.
 
+### Files the app cannot draw
+
+The app draws PDF, JPEG, and PNG. Any other file (a text file, an Office file that was not converted) is sent as it is, with `asIs` on `PrintDocument` and `choosePrintFormat`: as its own type when the printer lists it, otherwise as `application/octet-stream`, and the printer decides. Many printers print `text/plain` and refuse Office files. A printer that refuses answers `client-error-document-format-not-supported`, on Validate-Job or Print-Job, and the print ends as `print.format_not_supported` without trying another connection. `backend/simulator` does the same for a type missing from `document_formats`.
+
 ### Other things printers insist on
 
 | What | What the app does |

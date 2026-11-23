@@ -99,14 +99,23 @@ const int _preferredDpi = 300;
 /// Raster where it does not. Null means the printer takes nothing the app
 /// can make.
 ///
+/// With [asIs] the app cannot draw the file, so the printer is left to
+/// decide: it gets the file untouched, as [sourceType] when it lists that
+/// and as `application/octet-stream` when it does not. The printer may
+/// still refuse it. The answer is never null then.
+///
 /// PDF cannot be taken for granted: the IPP Everywhere standard only
 /// recommends it, and many home printers do without.
 PrintFormat? choosePrintFormat(
   IppPrinterAttributes printer, {
   required String sourceType,
   bool color = true,
+  bool asIs = false,
 }) {
   final formats = printer.documentFormats;
+  if (asIs) {
+    return DirectFormat(formats.contains(sourceType) ? sourceType : _anyFile);
+  }
   if (_sentAsIs.contains(sourceType) && formats.contains(sourceType)) {
     return DirectFormat(sourceType);
   }
@@ -144,6 +153,9 @@ PrintFormat? choosePrintFormat(
   }
   return null;
 }
+
+/// What a file of a kind the printer does not list is called.
+const String _anyFile = 'application/octet-stream';
 
 /// The formats worth sending untouched when the printer lists them.
 const Set<String> _sentAsIs = {'application/pdf', 'image/jpeg'};

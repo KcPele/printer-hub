@@ -15,6 +15,7 @@ class PrintDocument {
     required this.open,
     this.pageCount,
     this.rasterise,
+    this.asIs = false,
   });
 
   /// Shown on the printer's panel and in its job log.
@@ -36,6 +37,11 @@ class PrintDocument {
   /// the file itself: [RasterDocument.bytesPerPage] bytes a page, as
   /// `rasterPageFromRgba` makes them. Null when the pages cannot be drawn.
   final Stream<Uint8List> Function(RasterDocument document)? rasterise;
+
+  /// True for a file the app cannot draw: it is sent untouched, whatever
+  /// the printer lists, and the printer decides whether it can print it.
+  /// No page count or drawing is needed.
+  final bool asIs;
 }
 
 /// How it is to be printed. Anything left null is the printer's choice.
@@ -413,6 +419,7 @@ class PrintRun {
         printer,
         sourceType: _document.mimeType,
         color: _request.color != 'monochrome',
+        asIs: _document.asIs,
       );
       final pageCount = _document.pageCount;
       final rasterise = _document.rasterise;
@@ -477,7 +484,10 @@ class PrintRun {
             : 'print.not_available',
       );
     } on IppException catch (error) {
-      final failure = _Failure('ipp.${error.statusName}', error.message);
+      final failure =
+          error.statusCode == IppStatus.clientErrorDocumentFormatNotSupported
+          ? const _Failure('print.format_not_supported')
+          : _Failure('ipp.${error.statusName}', error.message);
       if (!error.isClientError) return failure;
       // The request itself was refused. It would be refused again.
       _emit(

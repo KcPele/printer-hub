@@ -185,6 +185,7 @@ void main() {
     String mimeType = _pdf,
     int? pageCount = 2,
     bool canDraw = true,
+    bool asIs = false,
   }) {
     return PrintDocument(
       name: 'Report.pdf',
@@ -192,6 +193,7 @@ void main() {
       length: bytes.length,
       open: () => Stream.value(bytes),
       pageCount: pageCount,
+      asIs: asIs,
       rasterise: canDraw
           ? (page) async* {
               for (var i = 0; i < (pageCount ?? 0); i++) {
@@ -438,6 +440,57 @@ void main() {
 
       expect(steps.last.stage, PrintStage.failed);
       expect(spool.listSync(), isEmpty);
+    });
+  });
+
+  group('a file the app cannot draw', () {
+    PrintDocument memo() => document(
+      mimeType: 'application/msword',
+      pageCount: null,
+      canDraw: false,
+      asIs: true,
+    );
+
+    test('is sent as its own type when the printer lists it', () async {
+      printer.formats = ['application/msword', 'image/pwg-raster'];
+
+      final steps = await run(what: memo());
+
+      expect(steps.last.stage, PrintStage.completed);
+      expect(operationAttribute('document-format'), 'application/msword');
+      expect(printer.jobs.single.data, bytes);
+    });
+
+    test('is sent as octet-stream when the printer does not list it', () async {
+      printer.formats = [_pdf, 'application/octet-stream'];
+
+      final steps = await run(what: memo());
+
+      expect(steps.last.stage, PrintStage.completed);
+      expect(operationAttribute('document-format'), 'application/octet-stream');
+    });
+
+    test('a refused format fails print.format_not_supported', () async {
+      for (final refuse in [
+        () => printer.validateStatus =
+            IppStatus.clientErrorDocumentFormatNotSupported,
+        () => printer.printStatus =
+            IppStatus.clientErrorDocumentFormatNotSupported,
+      ]) {
+        printer
+          ..validateStatus = null
+          ..printStatus = null
+          ..jobs.clear();
+        refuse();
+
+        final steps = await run(what: memo(), connections: [ipp, ipp]);
+
+        expect(steps.last.stage, PrintStage.failed);
+        expect(steps.last.errorCode, 'print.format_not_supported');
+        expect(steps.where((s) => s.stage == PrintStage.connecting), [
+          isA<PrintProgress>(),
+        ]);
+      }
     });
   });
 
