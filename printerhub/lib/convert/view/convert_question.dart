@@ -46,7 +46,9 @@ Future<ConvertAnswer?> askToConvert(
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              sheetContext.l10n.convertQuestionBody,
+              inPrint
+                  ? sheetContext.l10n.convertQuestionBody
+                  : sheetContext.l10n.convertQuestionBodyTool,
               style: sheetContext.textTheme.bodyMedium,
             ),
             const SizedBox(height: AppSpacing.lg),

@@ -3181,9 +3181,13 @@
     "@convertQuestionTitle": {
         "description": "Title of the sheet asking before a file is sent to the server to be made into a PDF"
     },
-    "convertQuestionBody": "To print this file, PrinterHub sends it to its server to be made into a PDF. It is deleted within an hour.",
+    "convertQuestionBody": "To print this file, PrinterHub sends it to its server to be made into a PDF. It is deleted soon after.",
     "@convertQuestionBody": {
-        "description": "Explains that the file goes to the server and is deleted within an hour"
+        "description": "Explains, before printing, that the file goes to the server and is deleted soon after"
+    },
+    "convertQuestionBodyTool": "To make a PDF of this file, PrinterHub sends it to its server. It is deleted soon after.",
+    "@convertQuestionBodyTool": {
+        "description": "Explains, in the To PDF tool, that the file goes to the server and is deleted soon after"
     },
     "convertQuestionConvert": "Convert",
     "@convertQuestionConvert": {

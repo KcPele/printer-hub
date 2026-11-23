@@ -31,7 +31,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Make a PDF on our server?'), findsOneWidget);
-      expect(find.textContaining('deleted within an hour'), findsOneWidget);
+      expect(
+        find.text(
+          'To print this file, PrinterHub sends it to its server to be made '
+          'into a PDF. It is deleted soon after.',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Convert'));
       await tester.pumpAndSettle();
 
@@ -59,6 +65,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Send as it is'), findsNothing);
+      expect(
+        find.text(
+          'To make a PDF of this file, PrinterHub sends it to its server. '
+          'It is deleted soon after.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('To print'), findsNothing);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
