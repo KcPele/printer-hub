@@ -99,12 +99,14 @@ An account with an unverified address can do everything except see and accept in
 | `PRINTERHUB_EMBEDDED_WORKER` | `true` | Set `false` only when running the worker as its own container. |
 | `PRINTERHUB_MAX_CONVERT_SIZE_BYTES` | `52428800` | Largest Office file accepted for conversion to PDF (50 MB). |
 | `PRINTERHUB_CONVERT_TIMEOUT_SECONDS` | `120` | One conversion is stopped after this long. |
-| `PRINTERHUB_CONVERT_MEMORY_BYTES` | `1073741824` | Address-space cap on each LibreOffice process (1 GB, Linux only). |
+| `PRINTERHUB_CONVERT_MEMORY_BYTES` | `3221225472` | Address-space cap on each LibreOffice process (3 GiB, Linux only). A conversion that needs more fails as unreadable. |
 | `PRINTERHUB_SOFFICE_PATH` | `soffice` | The LibreOffice command. The image has it on the path. |
 
 ### LibreOffice in the image
 
-The image installs LibreOffice (Writer, Calc and Impress, without the interface) and the fonts that keep Word, Excel and PowerPoint layouts: the worker converts Office files to PDF by running it, one conversion at a time. It adds about 650 MB of disk to the image (425 MB before, 1.08 GB after; 97 MB and 271 MB as pulled), and a conversion can use up to the memory cap above, so give the container at least 2 GB of memory.
+The image installs LibreOffice (Writer, Calc and Impress, without the interface) and the fonts that keep Word, Excel and PowerPoint layouts: the worker converts Office files to PDF by running it, one conversion at a time. It adds about 650 MB of disk to the image (425 MB before, 1.08 GB after; 97 MB and 271 MB as pulled), and a conversion can use up to the memory cap above.
+
+How much a conversion takes, measured in the image under the cap: a 12 MB PowerPoint of 24 full-page photos peaked at 615 MB resident and worked under a 1 GiB cap; a 100,000-row Excel sheet (7 MB, a 273 MB PDF) peaked at 1.5 GB resident and needed between 2.25 and 2.5 GiB of address space, which is why the cap is 3 GiB. Give the container at least 4 GB of memory: the cap plus room for the API, so a large conversion fails on its own instead of the kernel stopping the whole container. On a smaller machine, lower the cap to about 1 GB under the container's memory; the largest spreadsheets then fail as unreadable.
 
 ## The web app
 

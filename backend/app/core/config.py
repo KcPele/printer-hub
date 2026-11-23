@@ -73,7 +73,8 @@ class Settings(BaseSettings):
     # Converting Office files to PDF with LibreOffice (see the conversions module).
     max_convert_size_bytes: int = 50 * 1024 * 1024
     convert_timeout_seconds: int = 120
-    convert_memory_bytes: int = 1024 * 1024 * 1024
+    # Measured: a 100,000-row spreadsheet needs between 2.25 and 2.5 GiB of address space.
+    convert_memory_bytes: int = 3 * 1024 * 1024 * 1024
     soffice_path: str = "soffice"
 
     # "log" writes emails to the log; "smtp" sends them through any SMTP server.
