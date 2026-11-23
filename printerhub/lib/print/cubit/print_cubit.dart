@@ -24,9 +24,6 @@ enum PrintStep {
 
 /// Why a chosen file cannot be printed.
 enum PrintProblem {
-  /// Not a PDF or a picture.
-  unsupportedFile,
-
   /// It could not be read as what it claims to be.
   unreadableFile,
 }
@@ -178,16 +175,6 @@ class PrintCubit extends Cubit<PrintState> {
     try {
       final document = await get();
       if (document == null || isClosed) return;
-      if (document.mimeType == null) {
-        emit(
-          PrintState(
-            problem: PrintProblem.unsupportedFile,
-            choices: state.choices,
-          ),
-        );
-        return;
-      }
-
       // The choices made so far carry over to the new file.
       final choices = state.choices;
       emit(
@@ -198,7 +185,10 @@ class PrintCubit extends Cubit<PrintState> {
         ),
       );
       try {
-        final preview = await _documents.renderer.preview(document);
+        // A file the phone cannot draw has no preview.
+        final preview = document.drawable
+            ? await _documents.renderer.preview(document)
+            : null;
         emit(
           PrintState(
             step: PrintStep.ready,
@@ -295,7 +285,7 @@ class PrintCubit extends Cubit<PrintState> {
       printer: _printer,
       document: PrintDocument(
         name: document.name,
-        mimeType: document.mimeType!,
+        mimeType: document.mimeType,
         length: document.length,
         open: document.open,
         pageCount: preview.pageCount,

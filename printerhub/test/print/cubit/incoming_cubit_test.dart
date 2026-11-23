@@ -34,11 +34,11 @@ void main() {
       expect(cubit.state?.name, 'Second.pdf');
     });
 
-    test('does not offer a kind of file the app cannot print', () async {
-      otherApps.open(pickedPdf(name: 'Budget.xlsx'));
+    test('offers any kind of file', () async {
+      otherApps.open(pickedPdf(name: 'Backup.zip'));
       await pumpEventQueue();
 
-      expect(cubit.state, isNull);
+      expect(cubit.state?.name, 'Backup.zip');
     });
 
     test('has nothing waiting once the document is taken', () async {

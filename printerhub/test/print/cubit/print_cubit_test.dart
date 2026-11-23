@@ -73,11 +73,16 @@ void main() {
     );
 
     blocTest<PrintCubit, PrintState>(
-      'says when the file is a kind it does not print',
+      'takes a file the phone cannot draw, with no preview',
       setUp: () => backend.picker.next = pickedPdf(name: 'Budget.xlsx'),
       build: build,
       act: (cubit) => cubit.choose(),
-      expect: () => [const PrintState(problem: PrintProblem.unsupportedFile)],
+      expect: () => [
+        on(PrintStep.reading),
+        on(PrintStep.ready)
+            .having((s) => s.document!.name, 'name', 'Budget.xlsx')
+            .having((s) => s.preview, 'preview', isNull),
+      ],
     );
 
     blocTest<PrintCubit, PrintState>(
@@ -139,13 +144,6 @@ void main() {
         on(PrintStep.ready).having((s) => s.preview!.pageCount, 'pages', 2),
       ],
       verify: (_) => expect(backend.picker.opened, 0),
-    );
-
-    blocTest<PrintCubit, PrintState>(
-      'says when what it was handed is a kind it does not print',
-      build: build,
-      act: (cubit) => cubit.open(pickedPdf(name: 'Budget.xlsx')),
-      expect: () => [const PrintState(problem: PrintProblem.unsupportedFile)],
     );
 
     test('a file on the phone is a document to print', () async {
@@ -653,14 +651,14 @@ void main() {
 
   group('documents', () {
     test('a file is known by its ending', () {
-      String? typeOf(String name) => pickedPdf(name: name).mimeType;
+      String typeOf(String name) => pickedPdf(name: name).mimeType;
 
       expect(typeOf('a.PDF'), 'application/pdf');
       expect(typeOf('a.jpg'), 'image/jpeg');
       expect(typeOf('a.jpeg'), 'image/jpeg');
       expect(typeOf('a.png'), 'image/png');
-      expect(typeOf('a.docx'), isNull);
-      expect(typeOf('README'), isNull);
+      expect(typeOf('a.docx'), contains('wordprocessingml'));
+      expect(typeOf('README'), 'application/octet-stream');
     });
 
     test('documents and previews compare by value', () {

@@ -387,18 +387,6 @@ void main() {
           expect(find.byType(PrintersPage), findsOneWidget);
           expect(find.byType(PrintPage), findsNothing);
         });
-
-        testWidgets('leaves alone a kind of file it cannot print', (
-          tester,
-        ) async {
-          backend.printerList = [printerBody()];
-          await pump(tester);
-
-          backend.otherApps.open(pickedPdf(name: 'Budget.xlsx'));
-          await tester.pumpAndSettle();
-
-          expect(find.byType(HomePage), findsOneWidget);
-        });
       });
 
       testWidgets('opens scanning with the phone alone from Home', (

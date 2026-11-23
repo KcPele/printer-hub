@@ -160,13 +160,16 @@ void main() {
       expect(find.text('1 page'), findsOneWidget);
     });
 
-    testWidgets('says when the file is not one it prints', (tester) async {
+    testWidgets('takes a file the phone cannot draw, with no page count', (
+      tester,
+    ) async {
       backend.picker.next = pickedPdf(name: 'Budget.xlsx');
       await pump(tester);
 
       await chooseFile(tester);
 
-      expect(find.textContaining('prints PDFs and pictures'), findsOneWidget);
+      expect(find.text('Budget.xlsx'), findsOneWidget);
+      expect(find.textContaining('page'), findsNothing);
     });
 
     testWidgets('says when the file cannot be read', (tester) async {

@@ -24,11 +24,10 @@ class DocumentAction {
   final VoidCallback onTap;
 }
 
-/// True when [document] is a kind the app prints and the workspace has a
-/// printer that prints.
+/// True when the workspace has a printer that prints. Any kind of file
+/// can be sent to one.
 bool canPrintDocument(BuildContext context, OpenDocument document) {
-  return (document.isPdf || document.isPicture) &&
-      printersThatPrint(context).isNotEmpty;
+  return printersThatPrint(context).isNotEmpty;
 }
 
 /// Sends [document] to a printer the person picks.

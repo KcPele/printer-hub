@@ -11,10 +11,7 @@ import 'package:printerhub/print/documents.dart';
 /// [taken] is called when it does.
 class IncomingCubit extends Cubit<PickedDocument?> {
   new({required IncomingDocuments incoming}) : super(null) {
-    _arrivals = incoming.documents.listen((document) {
-      // A kind of file the app does not print is not offered at all.
-      if (document.mimeType != null) emit(document);
-    });
+    _arrivals = incoming.documents.listen(emit);
   }
 
   late final StreamSubscription<PickedDocument> _arrivals;

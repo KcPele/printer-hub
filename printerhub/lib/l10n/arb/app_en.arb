@@ -937,10 +937,6 @@
     "@printChooseAnother": {
         "description": "Button that replaces the chosen file"
     },
-    "printUnsupportedFile": "PrinterHub prints PDFs and pictures (JPEG and PNG). Choose one of those.",
-    "@printUnsupportedFile": {
-        "description": "Shown when the chosen file is another kind"
-    },
     "printUnreadableFile": "That file could not be read. It may be damaged, or protected with a password.",
     "@printUnreadableFile": {
         "description": "Shown when the chosen file cannot be opened"

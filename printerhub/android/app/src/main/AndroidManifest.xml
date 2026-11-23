@@ -68,6 +68,7 @@
                 <data android:mimeType="application/pdf"/>
                 <data android:mimeType="image/jpeg"/>
                 <data android:mimeType="image/png"/>
+                <data android:mimeType="*/*"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
@@ -77,6 +78,7 @@
                 <data android:mimeType="application/pdf"/>
                 <data android:mimeType="image/jpeg"/>
                 <data android:mimeType="image/png"/>
+                <data android:mimeType="*/*"/>
             </intent-filter>
             <!-- The app has no links of its own to open. Left on, Flutter
                  would take a file handed to the app for the address of a

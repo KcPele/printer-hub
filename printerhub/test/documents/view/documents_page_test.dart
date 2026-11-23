@@ -388,9 +388,7 @@ void main() {
         expect(find.text('Print'), findsNothing);
       });
 
-      testWidgets('is not offered for a kind of file the app does not print', (
-        tester,
-      ) async {
+      testWidgets('is offered for any kind of file', (tester) async {
         backend.documentList = [
           documentBody(name: 'Notes.txt', mimeType: 'text/plain'),
         ];
@@ -401,7 +399,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Share'), findsOneWidget);
-        expect(find.text('Print'), findsNothing);
+        expect(find.text('Print'), findsOneWidget);
       });
     });
 

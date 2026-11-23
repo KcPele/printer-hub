@@ -378,18 +378,12 @@ class DocumentCard extends StatelessWidget {
     final l10n = context.l10n;
     final textTheme = context.textTheme;
     final colors = context.colors;
-    // A kind of file the app prints, and a printer to print it on.
-    final canPrint =
-        const {
-          'application/pdf',
-          'image/jpeg',
-          'image/png',
-        }.contains(document.mimeType) &&
-        context.select<PrintersCubit, bool>(
-          (cubit) => cubit.state.printers.any(
-            (printer) => printer.capabilities?.print.supported ?? true,
-          ),
-        );
+    // Any kind of file can be sent to a printer that prints.
+    final canPrint = context.select<PrintersCubit, bool>(
+      (cubit) => cubit.state.printers.any(
+        (printer) => printer.capabilities?.print.supported ?? true,
+      ),
+    );
     // True while this document is being fetched or changed, and false
     // while any is.
     final busy = state.busyId == document.id;

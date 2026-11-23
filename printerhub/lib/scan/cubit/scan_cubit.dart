@@ -538,10 +538,7 @@ class ScanCubit extends Cubit<ScanState> {
         for (final file in chosen) {
           if (file.mimeType != 'application/pdf') {
             pages.add(
-              ScannedPage(
-                file: File(file.path),
-                mimeType: file.mimeType ?? 'image/jpeg',
-              ),
+              ScannedPage(file: File(file.path), mimeType: file.mimeType),
             );
             picked.add(file.path);
             continue;
@@ -659,10 +656,7 @@ class ScanCubit extends Cubit<ScanState> {
           pages: [
             ...state.pages,
             for (final picture in chosen)
-              ScannedPage(
-                file: File(picture.path),
-                mimeType: picture.mimeType ?? 'image/jpeg',
-              ),
+              ScannedPage(file: File(picture.path), mimeType: picture.mimeType),
           ],
           pickedPages: {
             ...state.pickedPages,

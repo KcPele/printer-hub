@@ -207,6 +207,24 @@ void main() {
     expect(backend.sharer.shared.single.name, 'Contract.pdf');
   });
 
+  testWidgets('prints a file of any kind on a printer of the workspace', (
+    tester,
+  ) async {
+    final file = File('${backend.scans.path}/Budget.docx')
+      ..writeAsStringSync('a letter');
+    await pump(
+      tester,
+      OpenDocument(
+        file: file,
+        name: 'Budget.docx',
+        mimeType: mimeTypeOfName('Budget.docx'),
+      ),
+      printerList: [printerBody()],
+    );
+
+    expect(find.widgetWithText(FilledButton, 'Print'), findsOneWidget);
+  });
+
   testWidgets('prints nothing when no printer is picked', (tester) async {
     await pump(
       tester,

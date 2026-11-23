@@ -7,12 +7,15 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:printerhub/print/documents.dart';
 
-/// Chooses a PDF or a picture with the phone's own file browser.
+/// Chooses a file, of any kind, with the phone's own file browser.
 class FilePickerDocumentPicker implements DocumentPicker {
   const new();
 
   @override
-  Future<PickedDocument?> pick() => _one(const ['pdf', 'jpg', 'jpeg', 'png']);
+  Future<PickedDocument?> pick() async {
+    final file = await FilePicker.pickFile();
+    return file == null ? null : await _picked(file);
+  }
 
   @override
   Future<PickedDocument?> pickPdf() => _one(const ['pdf']);

@@ -36,17 +36,39 @@ class PickedDocument extends Equatable {
   /// Opens the file for reading, from the start, each time it is called.
   final Stream<List<int>> Function() open;
 
-  /// What kind of file it is, from its name. Null for a kind the app does
-  /// not print.
-  String? get mimeType {
+  /// What kind of file it is, from its name. `application/octet-stream`
+  /// for a kind the app does not know.
+  String get mimeType {
     final dot = name.lastIndexOf('.');
     return switch (dot < 0 ? '' : name.substring(dot + 1).toLowerCase()) {
       'pdf' => 'application/pdf',
       'jpg' || 'jpeg' => 'image/jpeg',
       'png' => 'image/png',
-      _ => null,
+      'doc' => 'application/msword',
+      'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'odt' => 'application/vnd.oasis.opendocument.text',
+      'rtf' => 'application/rtf',
+      'txt' => 'text/plain',
+      'xls' => 'application/vnd.ms-excel',
+      'xlsx' =>
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'ods' => 'application/vnd.oasis.opendocument.spreadsheet',
+      'csv' => 'text/csv',
+      'ppt' => 'application/vnd.ms-powerpoint',
+      'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'odp' => 'application/vnd.oasis.opendocument.presentation',
+      _ => 'application/octet-stream',
     };
   }
+
+  /// True for a kind the API converts to a PDF: a document, a
+  /// spreadsheet, or a presentation.
+  bool get isOffice => !drawable && mimeType != 'application/octet-stream';
+
+  /// True when the phone itself can read and draw the file: a PDF or a
+  /// JPEG or PNG picture.
+  bool get drawable =>
+      const {'application/pdf', 'image/jpeg', 'image/png'}.contains(mimeType);
 
   @override
   List<Object> get props => [name, path, length];
@@ -67,7 +89,7 @@ class DocumentPreview extends Equatable {
 
 /// Lets the person choose a file from the phone.
 abstract interface class DocumentPicker {
-  /// The chosen file, a PDF or a picture, or null when they chose nothing.
+  /// The chosen file, of any kind, or null when they chose nothing.
   Future<PickedDocument?> pick();
 
   /// The chosen PDF, or null when they chose nothing.

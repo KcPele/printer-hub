@@ -130,7 +130,6 @@ class _Choose extends StatelessWidget {
     final l10n = context.l10n;
     final state = context.watch<PrintCubit>().state;
     final problem = switch (state.problem) {
-      PrintProblem.unsupportedFile => l10n.printUnsupportedFile,
       PrintProblem.unreadableFile => l10n.printUnreadableFile,
       null => null,
     };
@@ -200,8 +199,8 @@ class _ReadyState extends State<_Ready> {
     final cubit = context.read<PrintCubit>();
     final state = context.watch<PrintCubit>().state;
     final document = state.document!;
-    final preview = state.preview!;
-    final picture = preview.firstPage;
+    final preview = state.preview;
+    final picture = preview?.firstPage;
 
     return SingleChildScrollView(
       padding: _padding,
@@ -242,12 +241,13 @@ class _ReadyState extends State<_Ready> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          l10n.printPageCount(preview.pageCount),
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: context.colors.textMuted,
+                        if (preview != null)
+                          Text(
+                            l10n.printPageCount(preview.pageCount),
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: context.colors.textMuted,
+                            ),
                           ),
-                        ),
                         TextButton(
                           onPressed: cubit.choose,
                           child: Text(l10n.printChooseAnother),
@@ -266,7 +266,7 @@ class _ReadyState extends State<_Ready> {
             AppCard(
               child: PrintOptions(
                 printer: widget.printer,
-                pageCount: preview.pageCount,
+                pageCount: preview?.pageCount ?? 1,
               ),
             ),
             if (state.error != null) ...[
