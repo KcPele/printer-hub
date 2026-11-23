@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
+import 'package:documents_repository/src/conversion.dart';
 import 'package:documents_repository/src/file_transfer.dart';
 import 'package:documents_repository/src/stored_document.dart';
 
@@ -237,5 +239,110 @@ class DocumentsRepository {
     );
     await _transfer.download(Uri.parse(link.url), into: file);
     return file;
+  }
+
+  /// Has the workspace convert [file], an Office document, to PDF, and
+  /// fetches the PDF onto the phone.
+  ///
+  /// The file goes to the storage over a link the API signs, the same way
+  /// a document's does. Progress comes as [ConversionSending], then
+  /// [ConversionWorking] while the workspace asks again every [every],
+  /// then [ConversionDone] or [ConversionFailed]; a failure is a value in
+  /// the stream, never an error. Cancelling the subscription stops it.
+  Stream<ConversionProgress> convertToPdf({
+    required String organizationId,
+    required File file,
+    required String name,
+    required String mimeType,
+    Duration every = const Duration(milliseconds: 1500),
+  }) {
+    final controller = StreamController<ConversionProgress>();
+    var cancelled = false;
+
+    Future<void> run() async {
+      void report(ConversionProgress progress) {
+        if (!cancelled) controller.add(progress);
+      }
+
+      try {
+        report(const ConversionSending());
+        final size = await file.length();
+        final created = await apiCall(
+          () => _client.api.conversions.createConversion(
+            orgId: organizationId,
+            idempotencyKey: newIdempotencyKey(),
+            body: ConversionCreate(
+              fileName: name,
+              mimeType: mimeType,
+              sizeBytes: size,
+            ),
+          ),
+        );
+        final upload = created.upload;
+        await _transfer.upload(
+          Uri.parse(upload.url),
+          file: file,
+          method: upload.method,
+          headers: upload.headers,
+        );
+        await apiCall(
+          () => _client.api.conversions.startConversion(
+            orgId: organizationId,
+            conversionId: created.id,
+          ),
+        );
+        report(const ConversionWorking());
+        while (!cancelled) {
+          await Future<void>.delayed(every);
+          if (cancelled) break;
+          final detail = await apiCall(
+            () => _client.api.conversions.getConversion(
+              orgId: organizationId,
+              conversionId: created.id,
+            ),
+          );
+          if (detail.status == ConversionStatus.failed) {
+            report(ConversionFailed(detail.errorCode ?? 'conversion.failed'));
+            break;
+          }
+          if (detail.status != ConversionStatus.done) continue;
+          final link = detail.downloadUrl;
+          if (link == null) {
+            report(const ConversionFailed('conversion.failed'));
+            break;
+          }
+          // Under the conversion's own identifier, so two of a name do
+          // not meet.
+          final folder = Directory('${_directory.path}/${created.id}');
+          await folder.create(recursive: true);
+          final pdf = File('${folder.path}/${_withoutEnding(name)}.pdf');
+          await _transfer.download(Uri.parse(link), into: pdf);
+          report(ConversionDone(pdf));
+          break;
+        }
+      } on ApiProblem catch (error) {
+        report(ConversionFailed(error.code));
+      } on ApiException {
+        report(const ConversionFailed('conversion.unreachable'));
+      } on TransferFailed {
+        report(const ConversionFailed('conversion.transfer'));
+      }
+      await controller.close();
+    }
+
+    controller
+      ..onListen = () {
+        unawaited(run());
+      }
+      ..onCancel = () {
+        cancelled = true;
+      };
+    return controller.stream;
+  }
+
+  static String _withoutEnding(String name) {
+    final safe = name.replaceAll(RegExp(r'[\\/]'), '-');
+    final dot = safe.lastIndexOf('.');
+    return dot > 0 ? safe.substring(0, dot) : safe;
   }
 }

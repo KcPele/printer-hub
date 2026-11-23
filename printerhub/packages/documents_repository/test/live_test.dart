@@ -32,46 +32,53 @@ Future<bool> _listening(int port) async {
   }
 }
 
+/// A throwaway account with a workspace, on the local backend.
+Future<({DocumentsRepository repository, String org, Directory directory})>
+_workspace() async {
+  // Widget tests block real network calls. This test is about them.
+  HttpOverrides.global = null;
+
+  final client = PrinterHubClient(
+    baseUrl: Uri.parse(_api),
+    tokenStore: InMemoryTokenStore(),
+  );
+  final transfer = IoFileTransfer();
+  final directory = Directory.systemTemp.createTempSync('documents_live');
+  final password = 'live-${newIdempotencyKey()}';
+  final registered = await client.api.auth.register(
+    body: RegisterRequest(
+      name: 'Live Test',
+      email: 'live-${DateTime.now().microsecondsSinceEpoch}@example.com',
+      password: password,
+    ),
+  );
+  await client.startSession(registered.tokens);
+  addTearDown(() async {
+    await client.api.account.deleteAccount(
+      body: AccountDeleteRequest(password: password),
+    );
+    transfer.close();
+    await client.close();
+    directory.deleteSync(recursive: true);
+  });
+  final org = (await client.api.organizations.createOrganization(
+    body: const OrganizationCreate(name: 'Live workspace'),
+  )).id;
+  final repository = DocumentsRepository(
+    client: client,
+    transfer: transfer,
+    directory: directory,
+  );
+  return (repository: repository, org: org, directory: directory);
+}
+
 void main() {
   test('keeps a scan in the workspace, and fetches it back', () async {
     if (!await _listening(8000) || !await _listening(9000)) {
       markTestSkipped('Run it with `make app-live-test`.');
       return;
     }
-    // Widget tests block real network calls. This test is about them.
-    HttpOverrides.global = null;
-
-    final client = PrinterHubClient(
-      baseUrl: Uri.parse(_api),
-      tokenStore: InMemoryTokenStore(),
-    );
-    final transfer = IoFileTransfer();
-    final directory = Directory.systemTemp.createTempSync('documents_live');
-    final password = 'live-${newIdempotencyKey()}';
-    final registered = await client.api.auth.register(
-      body: RegisterRequest(
-        name: 'Live Test',
-        email: 'live-${DateTime.now().microsecondsSinceEpoch}@example.com',
-        password: password,
-      ),
-    );
-    await client.startSession(registered.tokens);
-    addTearDown(() async {
-      await client.api.account.deleteAccount(
-        body: AccountDeleteRequest(password: password),
-      );
-      transfer.close();
-      await client.close();
-      directory.deleteSync(recursive: true);
-    });
-    final org = (await client.api.organizations.createOrganization(
-      body: const OrganizationCreate(name: 'Live workspace'),
-    )).id;
-    final repository = DocumentsRepository(
-      client: client,
-      transfer: transfer,
-      directory: directory,
-    );
+    final (:repository, :org, :directory) = await _workspace();
     final scan = File('${directory.path}/scan.pdf')
       ..writeAsStringSync('%PDF-1.7 ${'a scanned page ' * 200}');
 
@@ -122,5 +129,38 @@ void main() {
     await repository.delete(organizationId: org, documentId: kept.id);
     await repository.delete(organizationId: org, documentId: second.id);
     expect((await repository.list(organizationId: org)).documents, isEmpty);
+  });
+
+  test('converts an Office file to PDF', () async {
+    if (!await _listening(8000) || !await _listening(9000)) {
+      markTestSkipped('Run it with `make app-live-test`.');
+      return;
+    }
+    final (:repository, :org, directory: _) = await _workspace();
+    final hello = File('../../../backend/tests/fixtures/hello.docx');
+
+    final progress = await repository
+        .convertToPdf(
+          organizationId: org,
+          file: hello,
+          name: 'hello.docx',
+          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        )
+        .toList();
+
+    final last = progress.last;
+    if (last is ConversionFailed &&
+        (last.code == 'conversion.disabled' ||
+            last.code == 'conversion.unreadable')) {
+      // The workspace has conversions off, or this machine has no
+      // LibreOffice (`soffice`) to convert with.
+      markTestSkipped('The backend cannot convert here: ${last.code}.');
+      return;
+    }
+    expect(progress.first, isA<ConversionSending>());
+    expect(last, isA<ConversionDone>());
+    final pdf = (last as ConversionDone).pdf;
+    expect(pdf.path, endsWith('/hello.pdf'));
+    expect(String.fromCharCodes(pdf.readAsBytesSync().take(5)), '%PDF-');
   });
 }
