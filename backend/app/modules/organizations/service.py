@@ -18,6 +18,7 @@ from app.core.errors import (
 from app.core.permissions import Role
 from app.core.security import generate_token, hash_token
 from app.modules.audit import service as audit
+from app.modules.conversions import service as conversions
 from app.modules.documents import service as documents
 from app.modules.notifications import service as notifications
 from app.modules.notifications.models import NotificationType
@@ -124,6 +125,7 @@ async def update(
 async def delete_organization(session: AsyncSession, organization: Organization) -> None:
     """Delete the organization and, by cascade, everything it owns."""
     await documents.release_organization_storage(session, organization.id)
+    await conversions.release_storage(session, organization_id=organization.id)
     await session.delete(organization)
     await session.flush()
 

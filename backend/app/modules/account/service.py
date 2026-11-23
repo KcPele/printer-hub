@@ -12,6 +12,7 @@ from app.core.errors import ConflictError, ValidationFailedError
 from app.core.permissions import Role
 from app.core.security import verify_password
 from app.modules.audit import service as audit
+from app.modules.conversions import service as conversions
 from app.modules.documents import service as documents
 from app.modules.organizations import service as organizations
 from app.modules.users.models import User
@@ -68,6 +69,8 @@ async def delete_account(session: AsyncSession, *, user: User, password: str) ->
         await organizations.delete_organization(session, organization)
 
     await documents.delete_all_owned_by(session, user.id)
+    # Conversions in organizations that stay; those in a deleted one went with it.
+    await conversions.release_storage(session, user_id=user.id)
     await organizations.delete_invitations_for_email(session, user.email)
     audit.record(session, action="user.deleted", target_type="user", target_id=user.id)
     # Sessions, devices, notifications, memberships, and personal presets go by cascade.

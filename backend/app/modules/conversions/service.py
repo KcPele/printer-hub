@@ -293,6 +293,29 @@ async def _run(
     log.info("conversion_finished", error_code=error_code)
 
 
+async def release_storage(
+    session: AsyncSession,
+    *,
+    organization_id: uuid.UUID | None = None,
+    user_id: uuid.UUID | None = None,
+) -> None:
+    """Queue deletion of the files of every conversion of an organization or a person.
+
+    Called before the organization or the account is deleted: the rows go by
+    cascade, and their files would otherwise stay in the bucket.
+    """
+    if organization_id is None and user_id is None:
+        raise ValueError("Name an organization or a user.")
+    stmt = select(Conversion.input_key, Conversion.output_key)
+    if organization_id is not None:
+        stmt = stmt.where(Conversion.organization_id == organization_id)
+    if user_id is not None:
+        stmt = stmt.where(Conversion.user_id == user_id)
+    keys = [key for row in (await session.execute(stmt)).all() for key in row if key is not None]
+    if keys:
+        tasks.enqueue(session, documents.DELETE_OBJECTS_TASK, keys=keys)
+
+
 async def purge(session: AsyncSession, *, batch_size: int = 200) -> int:
     """Fail conversions whose task died, delete expired ones and their files. Returns how many."""
     now = datetime.now(UTC)

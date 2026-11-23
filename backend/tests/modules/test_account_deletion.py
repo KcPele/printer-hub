@@ -1,3 +1,6 @@
+import uuid
+from datetime import UTC, datetime, timedelta
+
 import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -6,6 +9,8 @@ from app.adapters.storage.memory import MemoryStorage
 from app.core.permissions import Role
 from app.core.tasks import MemoryTaskQueue
 from app.modules.audit.models import AuditLog
+from app.modules.conversions import service as conversions
+from app.modules.conversions.models import Conversion, ConversionStatus
 from app.modules.documents.models import Document
 from app.modules.jobs.models import Job
 from app.modules.organizations.models import Membership, Organization
@@ -174,3 +179,67 @@ async def test_deleting_an_organization_queues_its_files_for_removal(
     [cleanup] = task_queue.named("delete_stored_objects")
     assert sorted(cleanup.kwargs["keys"]) == sorted([first, second])
     assert await session.scalar(select(func.count()).select_from(AuditLog)) is not None
+
+
+async def _conversion(session: AsyncSession, organization: Organization, user: User) -> set[str]:
+    """A finished conversion with both of its files kept. Returns their keys."""
+    conversion_id = uuid.uuid7()
+    conversion = Conversion(
+        id=conversion_id,
+        organization_id=organization.id,
+        user_id=user.id,
+        file_name="Report.docx",
+        mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        size_bytes=5,
+        status=ConversionStatus.DONE,
+        input_key=conversions.input_key(organization.id, conversion_id),
+        output_key=conversions.output_key(organization.id, conversion_id),
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    session.add(conversion)
+    await session.flush()
+    return {conversion.input_key, conversions.output_key(organization.id, conversion_id)}
+
+
+def _queued_keys(task_queue: MemoryTaskQueue) -> set[str]:
+    return {
+        key for task in task_queue.named("delete_stored_objects") for key in task.kwargs["keys"]
+    }
+
+
+async def test_deleting_an_organization_queues_its_conversion_files(
+    client: httpx.AsyncClient, session: AsyncSession, task_queue: MemoryTaskQueue
+) -> None:
+    scene = await make_scene(session)
+    member = await add_member(session, scene.organization, Role.USER)
+    owners = await _conversion(session, scene.organization, scene.owner)
+    members = await _conversion(session, scene.organization, member)
+    elsewhere = await make_scene(session)
+    untouched = await _conversion(session, elsewhere.organization, elsewhere.owner)
+
+    response = await client.delete(
+        f"{API}/organizations/{scene.organization.id}", headers=scene.headers
+    )
+
+    assert response.status_code == 204
+    queued = _queued_keys(task_queue)
+    assert owners | members <= queued
+    assert not untouched & queued
+    assert await session.scalar(select(func.count()).select_from(Conversion)) == 1
+
+
+async def test_deleting_an_account_queues_its_conversion_files(
+    client: httpx.AsyncClient, session: AsyncSession, task_queue: MemoryTaskQueue
+) -> None:
+    scene = await make_scene(session)
+    member = await add_member(session, scene.organization, Role.USER)
+    members = await _conversion(session, scene.organization, member)
+    owners = await _conversion(session, scene.organization, scene.owner)
+
+    response = await _delete(client, await auth_headers(session, member))
+
+    assert response.status_code == 204
+    queued = _queued_keys(task_queue)
+    assert members <= queued
+    assert not owners & queued
+    assert await session.scalar(select(func.count()).select_from(Conversion)) == 1
