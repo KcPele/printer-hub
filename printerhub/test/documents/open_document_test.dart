@@ -42,4 +42,22 @@ void main() {
       expect(of(name).isOffice, isFalse, reason: name);
     }
   });
+
+  test('a kind the API cannot convert is not Office, whatever it is', () {
+    for (final mimeType in [
+      'image/heic',
+      'image/gif',
+      'application/zip',
+      'video/mp4',
+    ]) {
+      final opened = OpenDocument(
+        file: File('/nowhere/a'),
+        name: 'a',
+        mimeType: mimeType,
+      );
+      expect(opened.isOffice, isFalse, reason: mimeType);
+      expect(isConvertible(mimeType), isFalse, reason: mimeType);
+    }
+    expect(isConvertible('text/csv'), isTrue);
+  });
 }

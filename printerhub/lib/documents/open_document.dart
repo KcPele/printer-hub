@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:equatable/equatable.dart';
 import 'package:printerhub/print/documents.dart';
 
-export 'package:printerhub/print/documents.dart' show mimeTypeOfName;
+export 'package:printerhub/print/documents.dart'
+    show isConvertible, mimeTypeOfName;
 
 /// A document that is open on the phone: its file, and what it is called.
 ///
@@ -31,13 +32,8 @@ class OpenDocument extends Equatable {
 
   bool get isPdf => mimeType == 'application/pdf';
 
-  /// A kind the API makes a PDF of: not one the phone draws itself, and
-  /// not one the app does not know.
-  bool get isOffice =>
-      !isPdf &&
-      mimeType != 'image/jpeg' &&
-      mimeType != 'image/png' &&
-      mimeType != 'application/octet-stream';
+  /// A kind the API makes a PDF of.
+  bool get isOffice => isConvertible(mimeType);
   bool get isPicture => mimeType.startsWith('image/');
 
   /// This, as the print screen and the tools take a file.

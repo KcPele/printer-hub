@@ -31,6 +31,27 @@ String mimeTypeOfName(String name) {
   };
 }
 
+/// The kinds the API makes a PDF of: documents, spreadsheets and
+/// presentations. The same twelve as `CONVERTIBLE_TYPES` on the server.
+const convertibleTypes = {
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.oasis.opendocument.text',
+  'application/rtf',
+  'text/plain',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'text/csv',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.oasis.opendocument.presentation',
+};
+
+/// True for a kind the API makes a PDF of, from [convertibleTypes]: the
+/// one test, for a file chosen here and a document opened anywhere.
+bool isConvertible(String mimeType) => convertibleTypes.contains(mimeType);
+
 /// A file chosen to print.
 class PickedDocument extends Equatable {
   const new({
@@ -69,7 +90,7 @@ class PickedDocument extends Equatable {
 
   /// True for a kind the API converts to a PDF: a document, a
   /// spreadsheet, or a presentation.
-  bool get isOffice => !drawable && mimeType != 'application/octet-stream';
+  bool get isOffice => isConvertible(mimeType);
 
   /// True when the phone itself can read and draw the file: a PDF or a
   /// JPEG or PNG picture.
