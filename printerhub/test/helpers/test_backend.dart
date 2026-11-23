@@ -151,6 +151,12 @@ class TestBackend {
   /// How many documents the list gives at a time.
   int documentPageSize = 20;
 
+  /// The conversions to PDF asked for, oldest first, as the API keeps them.
+  List<Map<String, Object?>> conversionList = [];
+
+  /// The code every conversion fails with, or null for one that works.
+  String? conversionFails;
+
   /// The phone's file browser and its PDF and image code.
   final FakeDocumentPicker picker = FakeDocumentPicker();
   final FakePageRenderer renderer = FakePageRenderer();
@@ -692,6 +698,10 @@ class TestBackend {
         request.uri.queryParametersAll,
       );
     }
+    final conversionRoute = _conversionRoute.firstMatch(key);
+    if (conversionRoute != null) {
+      return _answerConversions(conversionRoute, body);
+    }
     final presetRoute = _presetRoute.firstMatch(key);
     if (presetRoute != null) return _answerPresets(presetRoute, body);
     final jobRoute = _jobRoute.firstMatch(key);
@@ -993,6 +1003,70 @@ class TestBackend {
       default:
         return FakeResponse(200, document);
     }
+  }
+
+  static final RegExp _conversionRoute = RegExp(
+    r'^(GET|POST) /organizations/[^/]+/conversions(?:/([^/]+))?(/start)?$',
+  );
+
+  /// Conversions to PDF: making one with a link to send the file to,
+  /// starting it once the file is there, and asking how it went. One asked
+  /// about after it started is done at once, its PDF in the storage, or
+  /// failed with [conversionFails].
+  FakeResponse _answerConversions(
+    RegExpMatch route,
+    Map<String, dynamic> body,
+  ) {
+    final conversionId = route.group(2);
+    if (conversionId == null) {
+      final id = 'conversion-${conversionList.length + 1}';
+      final created = <String, Object?>{
+        'id': id,
+        'file_name': body['file_name'],
+        'mime_type': body['mime_type'],
+        'size_bytes': body['size_bytes'],
+        'status': 'awaiting_upload',
+        'error_code': null,
+        'download_url': null,
+        'download_expires_at': null,
+        'created_at': '2026-11-23T10:00:00Z',
+      };
+      conversionList = [...conversionList, created];
+      return FakeResponse(201, {
+        ...created,
+        'upload': {
+          'url': 'https://storage.example.com/$id?signature=up',
+          'method': 'PUT',
+          'headers': {'Content-Type': body['mime_type']},
+          'expires_at': '2026-11-23T10:15:00Z',
+        },
+      });
+    }
+
+    final index = conversionList.indexWhere((c) => c['id'] == conversionId);
+    if (index < 0) return FakeResponse.problem(404, 'conversion.not_found');
+    var conversion = conversionList[index];
+    if (route.group(3) != null) {
+      if (!storage.stored.containsKey('/$conversionId')) {
+        return FakeResponse.problem(409, 'conversion.upload_missing');
+      }
+      conversion = {...conversion, 'status': 'queued'};
+    } else if (conversion['status'] == 'queued') {
+      final fails = conversionFails;
+      if (fails == null) {
+        storage.stored['/$conversionId.pdf'] = utf8.encode('%PDF-1.7 made');
+      }
+      conversion = {
+        ...conversion,
+        'status': fails == null ? 'done' : 'failed',
+        'error_code': fails,
+        'download_url': fails == null
+            ? 'https://storage.example.com/$conversionId.pdf?signature=down'
+            : null,
+      };
+    }
+    conversionList = [...conversionList]..[index] = conversion;
+    return FakeResponse(200, conversion);
   }
 
   static final RegExp _presetRoute = RegExp(

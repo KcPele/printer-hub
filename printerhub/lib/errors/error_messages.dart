@@ -22,6 +22,27 @@ String errorMessage(AppLocalizations l10n, Object? error) {
     'pairing.not_a_member' => l10n.errorPairingNotMember,
     'request.validation_failed' =>
       error.fieldErrors.firstOrNull?.message ?? l10n.errorGeneric,
+    final code when code.startsWith('conversion.') => conversionMessage(
+      l10n,
+      code,
+    ),
     _ => error.detail ?? l10n.errorGeneric,
+  };
+}
+
+/// Why a file could not be made into a PDF, from the conversion's error
+/// code: one the API gave, or `conversion.unreachable`,
+/// `conversion.transfer`, or `conversion.failed` from the app itself.
+String conversionMessage(AppLocalizations l10n, String code) {
+  return switch (code) {
+    'conversion.busy' => l10n.errorConversionBusy,
+    'conversion.password_protected' => l10n.errorConversionPasswordProtected,
+    'conversion.unreadable' => l10n.errorConversionUnreadable,
+    'conversion.timed_out' => l10n.errorConversionTimedOut,
+    'conversion.too_large' => l10n.errorConversionTooLarge,
+    'conversion.unreachable' => l10n.errorUnreachable,
+    // conversion.disabled, unsupported_type, storage_local_only,
+    // upload_missing, size_mismatch, transfer, failed, and any to come.
+    _ => l10n.errorConversionFailed,
   };
 }

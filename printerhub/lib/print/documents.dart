@@ -4,6 +4,33 @@ import 'dart:typed_data';
 import 'package:equatable/equatable.dart';
 import 'package:printers_repository/printers_repository.dart';
 
+/// What kind of file [name] is, from its ending: `application/octet-stream`
+/// for a kind the app does not know. The one table of kinds, for a file
+/// chosen here and a document opened anywhere.
+String mimeTypeOfName(String name) {
+  final dot = name.lastIndexOf('.');
+  return switch (dot < 0 ? '' : name.substring(dot + 1).toLowerCase()) {
+    'pdf' => 'application/pdf',
+    'jpg' || 'jpeg' => 'image/jpeg',
+    'png' => 'image/png',
+    'doc' => 'application/msword',
+    'docx' =>
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'odt' => 'application/vnd.oasis.opendocument.text',
+    'rtf' => 'application/rtf',
+    'txt' => 'text/plain',
+    'xls' => 'application/vnd.ms-excel',
+    'xlsx' =>
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'ods' => 'application/vnd.oasis.opendocument.spreadsheet',
+    'csv' => 'text/csv',
+    'ppt' => 'application/vnd.ms-powerpoint',
+    'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'odp' => 'application/vnd.oasis.opendocument.presentation',
+    _ => 'application/octet-stream',
+  };
+}
+
 /// A file chosen to print.
 class PickedDocument extends Equatable {
   const new({
@@ -38,28 +65,7 @@ class PickedDocument extends Equatable {
 
   /// What kind of file it is, from its name. `application/octet-stream`
   /// for a kind the app does not know.
-  String get mimeType {
-    final dot = name.lastIndexOf('.');
-    return switch (dot < 0 ? '' : name.substring(dot + 1).toLowerCase()) {
-      'pdf' => 'application/pdf',
-      'jpg' || 'jpeg' => 'image/jpeg',
-      'png' => 'image/png',
-      'doc' => 'application/msword',
-      'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'odt' => 'application/vnd.oasis.opendocument.text',
-      'rtf' => 'application/rtf',
-      'txt' => 'text/plain',
-      'xls' => 'application/vnd.ms-excel',
-      'xlsx' =>
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'ods' => 'application/vnd.oasis.opendocument.spreadsheet',
-      'csv' => 'text/csv',
-      'ppt' => 'application/vnd.ms-powerpoint',
-      'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'odp' => 'application/vnd.oasis.opendocument.presentation',
-      _ => 'application/octet-stream',
-    };
-  }
+  String get mimeType => mimeTypeOfName(name);
 
   /// True for a kind the API converts to a PDF: a document, a
   /// spreadsheet, or a presentation.

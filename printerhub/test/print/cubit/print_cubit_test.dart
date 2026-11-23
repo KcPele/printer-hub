@@ -15,6 +15,7 @@ const _org = '0198c0de-0000-7000-8000-00000000000b';
 
 void main() {
   late TestBackend backend;
+  late KeptFiles kept;
   final printer = PrinterRead.fromJson(printerBody().cast());
 
   setUp(() async {
@@ -22,15 +23,20 @@ void main() {
       ..printerList = [printerBody()]
       ..plugInPrinter();
     await backend.signedInBefore();
+    kept = KeptFiles();
   });
   tearDown(() => backend.close());
 
-  PrintCubit build() => PrintCubit(
+  PrintCubit build({bool canConvert = false, Job? retryOf}) => PrintCubit(
     printersRepository: backend.printers,
     jobsRepository: backend.jobs,
+    documentsRepository: backend.documentsKept,
     documents: backend.documents,
+    keep: kept.keep,
     organizationId: _org,
     printer: printer,
+    canConvert: canConvert,
+    retryOf: retryOf,
   );
 
   TypeMatcher<PrintState> on(PrintStep step) =>
@@ -73,7 +79,7 @@ void main() {
     );
 
     blocTest<PrintCubit, PrintState>(
-      'takes a file the phone cannot draw, with no preview',
+      'takes a file the phone cannot draw to send as it is, with no preview',
       setUp: () => backend.picker.next = pickedPdf(name: 'Budget.xlsx'),
       build: build,
       act: (cubit) => cubit.choose(),
@@ -81,7 +87,9 @@ void main() {
         on(PrintStep.reading),
         on(PrintStep.ready)
             .having((s) => s.document!.name, 'name', 'Budget.xlsx')
-            .having((s) => s.preview, 'preview', isNull),
+            .having((s) => s.preview, 'preview', isNull)
+            .having((s) => s.asIs, 'as it is', isTrue)
+            .having((s) => s.converted, 'converted', isNull),
       ],
     );
 
@@ -175,6 +183,263 @@ void main() {
     expect(cubit.state.choices.copies, 5);
   });
 
+  group('convert', () {
+    PickedDocument office([String name = 'Budget.docx']) =>
+        pickedPdfFile(backend.scans, name: name);
+
+    blocTest<PrintCubit, PrintState>(
+      'stops to ask before an Office file is converted',
+      setUp: () => backend.picker.next = office(),
+      build: () => build(canConvert: true),
+      act: (cubit) => cubit.choose(),
+      expect: () => [
+        on(PrintStep.reading),
+        on(PrintStep.deciding)
+            .having((s) => s.document!.name, 'name', 'Budget.docx')
+            .having((s) => s.preview, 'preview', isNull),
+      ],
+      verify: (_) => expect(backend.conversionList, isEmpty),
+    );
+
+    blocTest<PrintCubit, PrintState>(
+      'sends an Office file as it is where the workspace converts nothing',
+      setUp: () => backend.picker.next = office(),
+      build: build,
+      act: (cubit) => cubit.choose(),
+      expect: () => [
+        on(PrintStep.reading),
+        on(PrintStep.ready)
+            .having((s) => s.asIs, 'as it is', isTrue)
+            .having((s) => s.converted, 'converted', isNull),
+      ],
+    );
+
+    blocTest<PrintCubit, PrintState>(
+      'sends a file that is not an Office one straight as it is',
+      setUp: () => backend.picker.next = office('Photos.zip'),
+      build: () => build(canConvert: true),
+      act: (cubit) => cubit.choose(),
+      expect: () => [
+        on(PrintStep.reading),
+        on(PrintStep.ready)
+            .having((s) => s.document!.name, 'name', 'Photos.zip')
+            .having((s) => s.asIs, 'as it is', isTrue),
+      ],
+      verify: (_) => expect(backend.conversionList, isEmpty),
+    );
+
+    blocTest<PrintCubit, PrintState>(
+      'makes a PDF of an Office file, keeps it, and goes on as for a PDF',
+      setUp: () => backend.picker.next = office(),
+      build: () => build(canConvert: true),
+      act: (cubit) async {
+        await cubit.choose();
+        await cubit.convert();
+      },
+      skip: 2,
+      expect: () => [
+        on(PrintStep.converting)
+            .having((s) => s.document!.name, 'name', 'Budget.docx'),
+        on(PrintStep.ready)
+            .having((s) => s.document!.name, 'name', 'Budget.pdf')
+            .having((s) => s.document!.mimeType, 'type', 'application/pdf')
+            .having((s) => s.preview!.pageCount, 'pages', 2)
+            .having((s) => s.asIs, 'as it is', isFalse)
+            .having((s) => s.converted, 'converted', isNull),
+      ],
+      verify: (cubit) {
+        final conversion = backend.conversionList.single;
+        expect(conversion['file_name'], 'Budget.docx');
+        expect(
+          conversion['mime_type'],
+          'application/vnd.openxmlformats-officedocument'
+          '.wordprocessingml.document',
+        );
+        final pdf = kept.kept.single;
+        expect(pdf.source, 'converted_pdf');
+        expect(pdf.mimeType, 'application/pdf');
+        expect(pdf.pageCount, 2);
+        expect(pdf.file.path, cubit.state.document!.path);
+        expect(pdf.file.readAsStringSync(), '%PDF-1.7 made');
+      },
+    );
+
+    blocTest<PrintCubit, PrintState>(
+      'sends the file as it is when it cannot be converted, saying why',
+      setUp: () {
+        backend
+          ..picker.next = office()
+          ..conversionFails = 'conversion.password_protected';
+      },
+      build: () => build(canConvert: true),
+      act: (cubit) async {
+        await cubit.choose();
+        await cubit.convert();
+      },
+      skip: 3,
+      expect: () => [
+        on(PrintStep.ready)
+            .having((s) => s.document!.name, 'name', 'Budget.docx')
+            .having((s) => s.preview, 'preview', isNull)
+            .having((s) => s.asIs, 'as it is', isTrue)
+            .having(
+              (s) => s.converted,
+              'converted',
+              'conversion.password_protected',
+            ),
+      ],
+      verify: (_) => expect(kept.kept, isEmpty),
+    );
+
+    blocTest<PrintCubit, PrintState>(
+      'sends the file as it is when conversions are switched off mid-way',
+      setUp: () {
+        backend
+          ..picker.next = office()
+          ..fail(
+            'POST /organizations/$_org/conversions/conversion-1/start',
+            403,
+            'conversion.disabled',
+          );
+      },
+      build: () => build(canConvert: true),
+      act: (cubit) async {
+        await cubit.choose();
+        await cubit.convert();
+      },
+      skip: 3,
+      expect: () => [
+        on(PrintStep.ready)
+            .having((s) => s.asIs, 'as it is', isTrue)
+            .having((s) => s.converted, 'converted', 'conversion.disabled'),
+      ],
+    );
+
+    blocTest<PrintCubit, PrintState>(
+      'says when the PDF made cannot be read',
+      setUp: () => backend.picker.next = office(),
+      build: () => build(canConvert: true),
+      act: (cubit) async {
+        await cubit.choose();
+        backend.renderer.unreadable = true;
+        await cubit.convert();
+      },
+      skip: 3,
+      expect: () => [const PrintState(problem: PrintProblem.unreadableFile)],
+    );
+
+    test('goes on when the PDF cannot be kept', () async {
+      backend.picker.next = office();
+      final cubit = PrintCubit(
+        printersRepository: backend.printers,
+        jobsRepository: backend.jobs,
+        documentsRepository: backend.documentsKept,
+        documents: backend.documents,
+        keep: (
+          file, {
+          required mimeType,
+          pageCount,
+          source = '',
+          printerId,
+          text,
+        }) async => throw const FileSystemException('full'),
+        organizationId: _org,
+        printer: printer,
+        canConvert: true,
+      );
+      addTearDown(cubit.close);
+      await cubit.choose();
+
+      await cubit.convert();
+
+      expect(cubit.state.step, PrintStep.ready);
+      expect(cubit.state.document!.name, 'Budget.pdf');
+    });
+
+    test('sends it as it is instead, when asked to, at once or while it is '
+        'being converted', () async {
+      backend.picker.next = office();
+      final cubit = build(canConvert: true);
+      addTearDown(cubit.close);
+      await cubit.choose();
+
+      cubit.sendAsIs();
+      expect(cubit.state.step, PrintStep.ready);
+      expect(cubit.state.asIs, isTrue);
+      expect(cubit.state.document!.name, 'Budget.docx');
+
+      await cubit.choose();
+      final started = cubit.stream.firstWhere(
+        (s) => s.step == PrintStep.converting,
+      );
+      final converting = cubit.convert();
+      await started;
+      cubit.sendAsIs();
+      await converting;
+
+      expect(cubit.state.step, PrintStep.ready);
+      expect(cubit.state.asIs, isTrue);
+      expect(cubit.state.converted, isNull);
+      expect(kept.kept, isEmpty);
+    });
+
+    test('converts nothing and sends nothing as it is when not asked '
+        'about a file', () async {
+      final cubit = build(canConvert: true);
+      addTearDown(cubit.close);
+
+      await cubit.convert();
+      cubit.sendAsIs();
+      expect(cubit.state, const PrintState());
+
+      await cubit.choose();
+      await cubit.convert();
+      cubit.sendAsIs();
+      expect(cubit.state.step, PrintStep.ready);
+      expect(cubit.state.asIs, isFalse);
+      expect(backend.conversionList, isEmpty);
+    });
+
+    test('stops converting when another file is chosen', () async {
+      backend.picker.next = office();
+      final cubit = build(canConvert: true);
+      addTearDown(cubit.close);
+      await cubit.choose();
+
+      final started = cubit.stream.firstWhere(
+        (s) => s.step == PrintStep.converting,
+      );
+      final converting = cubit.convert();
+      await started;
+      backend.picker.next = pickedPdf();
+      await cubit.choose();
+      await converting;
+
+      expect(cubit.state.step, PrintStep.ready);
+      expect(cubit.state.document!.name, 'Report.pdf');
+      expect(kept.kept, isEmpty);
+    });
+
+    test('says nothing once the screen has gone', () async {
+      backend.picker.next = office();
+      final cubit = build(canConvert: true);
+      await cubit.choose();
+      final states = <PrintState>[];
+      cubit.stream.listen(states.add);
+
+      final started = cubit.stream.firstWhere(
+        (s) => s.step == PrintStep.converting,
+      );
+      final converting = cubit.convert();
+      await started;
+      await cubit.close();
+      await converting;
+
+      expect(states.map((s) => s.step), [PrintStep.converting]);
+      expect(kept.kept, isEmpty);
+    });
+  });
+
   group('print', () {
     test('sends the document, follows it, and keeps its record', () async {
       final cubit = build();
@@ -205,6 +470,28 @@ void main() {
       expect(job['connection_id'], 'connection-ipp-1');
       expect(recorded(), ['processing', 'printing', 'completed']);
       expect(backend.jobEvents.values.single[1]['printer_job_ref'], '1');
+    });
+
+    test('sends a file as it is, untouched, with no page count', () async {
+      backend.picker.next = pickedPdfFile(backend.scans, name: 'Notes.zip');
+      final cubit = build(canConvert: true);
+      addTearDown(cubit.close);
+      await cubit.choose();
+      cubit.change(const PrintChoices(pageRanges: '1-2'));
+
+      await cubit.print();
+
+      expect(cubit.state.progress!.stage, PrintStage.completed);
+      final sent = backend.printed.single;
+      expect(String.fromCharCodes(sent.data), '%PDF-1.7 a report');
+      final operation = sent.message.group(IppGroupTag.operation)!;
+      expect(operation['document-format']!.first, 'application/octet-stream');
+      // No pages to choose from in a file that cannot be read.
+      expect(sent.message.group(IppGroupTag.job)!['page-ranges'], isNull);
+      final job = backend.jobList.single;
+      expect(job['title'], 'Notes.zip');
+      expect(job['page_count'], isNull);
+      expect(backend.renderer.drawn, 0);
     });
 
     test('draws the pages for a printer that does not read the file', () async {
@@ -552,14 +839,7 @@ void main() {
 
     test('starts from a job in the history, with its choices', () async {
       backend.jobList = [jobBody(status: 'failed', copies: 3)];
-      final cubit = PrintCubit(
-        printersRepository: backend.printers,
-        jobsRepository: backend.jobs,
-        documents: backend.documents,
-        organizationId: _org,
-        printer: printer,
-        retryOf: Job.fromJson(backend.jobList.single.cast()),
-      );
+      final cubit = build(retryOf: Job.fromJson(backend.jobList.single.cast()));
       addTearDown(cubit.close);
       expect(cubit.state.choices.copies, 3);
 
@@ -571,14 +851,7 @@ void main() {
     });
 
     test('starts from a scan in the history with nothing chosen', () {
-      final cubit = PrintCubit(
-        printersRepository: backend.printers,
-        jobsRepository: backend.jobs,
-        documents: backend.documents,
-        organizationId: _org,
-        printer: printer,
-        retryOf: Job.fromJson(jobBody(type: 'scan').cast()),
-      );
+      final cubit = build(retryOf: Job.fromJson(jobBody(type: 'scan').cast()));
       addTearDown(cubit.close);
 
       expect(cubit.state.choices, const PrintChoices());

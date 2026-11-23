@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:equatable/equatable.dart';
 import 'package:printerhub/print/documents.dart';
 
+export 'package:printerhub/print/documents.dart' show mimeTypeOfName;
+
 /// A document that is open on the phone: its file, and what it is called.
 ///
 /// Anything that has a file can open it by handing one of these to
@@ -40,16 +42,4 @@ class OpenDocument extends Equatable {
 
   @override
   List<Object?> get props => [file.path, name, mimeType, source];
-}
-
-/// What kind of file [name] is, from its ending.
-String mimeTypeOfName(String name) {
-  final dot = name.lastIndexOf('.');
-  return switch (dot < 0 ? '' : name.substring(dot + 1).toLowerCase()) {
-    'pdf' => 'application/pdf',
-    'jpg' || 'jpeg' => 'image/jpeg',
-    'png' => 'image/png',
-    'txt' => 'text/plain',
-    _ => 'application/octet-stream',
-  };
 }

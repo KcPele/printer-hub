@@ -22,6 +22,9 @@ abstract final class DocumentSources {
   static const String lockedPdf = 'locked_pdf';
   static const String searchablePdf = 'searchable_pdf';
 
+  /// An Office file made into a PDF on the server.
+  static const String convertedPdf = 'converted_pdf';
+
   /// What the scan screen makes.
   static const Set<String> scans = {printerScan, cameraScan, joinedFiles};
 
@@ -43,6 +46,7 @@ abstract final class DocumentSources {
     bookPages,
     lockedPdf,
     searchablePdf,
+    convertedPdf,
     upload,
   ];
 }

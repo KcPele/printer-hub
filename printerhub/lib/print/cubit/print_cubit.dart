@@ -1,7 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:api_client/api_client.dart';
 import 'package:bloc/bloc.dart';
+import 'package:documents_repository/documents_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:jobs_repository/jobs_repository.dart';
+import 'package:printerhub/documents/document_sources.dart';
+import 'package:printerhub/library/library.dart';
 import 'package:printerhub/print/documents.dart';
 import 'package:printers_repository/printers_repository.dart';
 
@@ -11,6 +17,13 @@ enum PrintStep {
 
   /// Reading the chosen file.
   reading,
+
+  /// An Office file that can be made into a PDF first, waiting for the
+  /// person to say whether it may go to the server for that.
+  deciding,
+
+  /// Being made into a PDF on the server.
+  converting,
 
   /// A document and how to print it.
   ready,
@@ -38,6 +51,8 @@ class PrintState extends Equatable {
     this.problem,
     this.error,
     this.handedToSystem = false,
+    this.asIs = false,
+    this.converted,
   });
 
   final PrintStep step;
@@ -54,6 +69,15 @@ class PrintState extends Equatable {
 
   /// True when the document went to the phone's own print dialog.
   final bool handedToSystem;
+
+  /// True when the document goes to the printer untouched, for it to print
+  /// if it can: a file the phone cannot read, so it has no preview and no
+  /// page count.
+  final bool asIs;
+
+  /// Why the document could not be made into a PDF, as the conversion's
+  /// error code. Null when that was not tried, or worked.
+  final String? converted;
 
   /// True when the phone's own print dialog can be offered instead: it
   /// takes a PDF, and is worth offering when the printer cannot take the
@@ -79,6 +103,8 @@ class PrintState extends Equatable {
       progress: progress,
       error: error,
       handedToSystem: handedToSystem,
+      asIs: asIs,
+      converted: converted,
     );
   }
 
@@ -92,6 +118,8 @@ class PrintState extends Equatable {
     problem,
     error,
     handedToSystem,
+    asIs,
+    converted,
   ];
 }
 
@@ -101,9 +129,12 @@ class PrintCubit extends Cubit<PrintState> {
   new({
     required this._printersRepository,
     required this._jobsRepository,
+    required this._documentsRepository,
     required this._documents,
+    required this._keep,
     required this._organizationId,
     required this._printer,
+    required this._canConvert,
     Job? retryOf,
   }) : _retry = retryOf == null
            ? null
@@ -121,12 +152,20 @@ class PrintCubit extends Cubit<PrintState> {
 
   final PrintersRepository _printersRepository;
   final JobsRepository _jobsRepository;
+  final DocumentsRepository _documentsRepository;
   final PrintDocuments _documents;
+  final KeepFile _keep;
   final String _organizationId;
   final PrinterRead _printer;
 
+  /// True when the workspace makes Office files into PDFs.
+  final bool _canConvert;
+
   PrinterPrint? _print;
   bool _choosing = false;
+
+  /// Stops the conversion under way, if there is one.
+  void Function()? _stopConverting;
 
   /// True once the choices are someone's own, and no longer to be replaced
   /// by what a print usually starts from.
@@ -175,6 +214,7 @@ class PrintCubit extends Cubit<PrintState> {
     try {
       final document = await get();
       if (document == null || isClosed) return;
+      _stopConverting?.call();
       // The choices made so far carry over to the new file.
       final choices = state.choices;
       emit(
@@ -184,30 +224,148 @@ class PrintCubit extends Cubit<PrintState> {
           choices: choices,
         ),
       );
-      try {
-        // A file the phone cannot draw has no preview.
-        final preview = document.drawable
-            ? await _documents.renderer.preview(document)
-            : null;
+      if (document.drawable) {
+        await _read(document, choices);
+      } else if (document.isOffice && _canConvert) {
+        // Whether it may go to the server is the person's to say.
         emit(
           PrintState(
-            step: PrintStep.ready,
+            step: PrintStep.deciding,
             document: document,
-            preview: preview,
             choices: choices,
           ),
         );
-      } on Object {
-        emit(
-          PrintState(
-            problem: PrintProblem.unreadableFile,
-            choices: state.choices,
-          ),
-        );
+      } else {
+        _sendAsIs(document, choices);
       }
     } finally {
       _choosing = false;
     }
+  }
+
+  /// Reads [document], a file the phone can draw, and shows it ready.
+  Future<void> _read(PickedDocument document, PrintChoices choices) async {
+    try {
+      final preview = await _documents.renderer.preview(document);
+      if (isClosed) return;
+      emit(
+        PrintState(
+          step: PrintStep.ready,
+          document: document,
+          preview: preview,
+          choices: choices,
+        ),
+      );
+    } on Object {
+      if (isClosed) return;
+      emit(
+        PrintState(
+          problem: PrintProblem.unreadableFile,
+          choices: state.choices,
+        ),
+      );
+    }
+  }
+
+  void _sendAsIs(
+    PickedDocument document,
+    PrintChoices choices, {
+    String? converted,
+  }) {
+    emit(
+      PrintState(
+        step: PrintStep.ready,
+        document: document,
+        choices: choices,
+        asIs: true,
+        converted: converted,
+      ),
+    );
+  }
+
+  /// Has the Office file waiting to be decided on made into a PDF, keeps
+  /// the PDF, and goes on with it as with any PDF. When it cannot be made,
+  /// the file is to be sent as it is, and [PrintState.converted] says why.
+  Future<void> convert() async {
+    final document = state.document;
+    if (state.step != PrintStep.deciding || document == null) return;
+    final choices = state.choices;
+    emit(
+      PrintState(
+        step: PrintStep.converting,
+        document: document,
+        choices: choices,
+      ),
+    );
+
+    final finished = Completer<ConversionProgress?>();
+    ConversionProgress? last;
+    final conversion = _documentsRepository
+        .convertToPdf(
+          organizationId: _organizationId,
+          file: File(document.path),
+          name: document.name,
+          mimeType: document.mimeType,
+        )
+        .listen(
+          (progress) => last = progress,
+          onDone: () {
+            if (!finished.isCompleted) finished.complete(last);
+          },
+        );
+    var stopped = false;
+    _stopConverting = () {
+      stopped = true;
+      _stopConverting = null;
+      unawaited(conversion.cancel());
+      if (!finished.isCompleted) finished.complete();
+    };
+
+    final outcome = await finished.future;
+    _stopConverting = null;
+    if (isClosed || stopped) return;
+    if (outcome case ConversionDone(:final pdf)) {
+      final converted = PickedDocument.fromFile(pdf);
+      await _read(converted, choices);
+      final preview = state.preview;
+      if (state.document == converted && preview != null) {
+        // Kept like anything the app makes; the print does not wait on it,
+        // and does not fail with it.
+        unawaited(_keepConverted(pdf, preview.pageCount));
+      }
+    } else {
+      // A conversion that ended without saying how is one that failed.
+      final code = outcome is ConversionFailed
+          ? outcome.code
+          : 'conversion.failed';
+      _sendAsIs(document, choices, converted: code);
+    }
+  }
+
+  Future<void> _keepConverted(File pdf, int pageCount) async {
+    try {
+      await _keep(
+        pdf,
+        mimeType: 'application/pdf',
+        pageCount: pageCount,
+        source: DocumentSources.convertedPdf,
+      );
+    } on Object {
+      // The PDF is still on the phone, and prints all the same.
+    }
+  }
+
+  /// Sends the file waiting to be decided on, or being converted, to the
+  /// printer as it is.
+  void sendAsIs() {
+    final document = state.document;
+    if ((state.step != PrintStep.deciding &&
+            state.step != PrintStep.converting) ||
+        document == null) {
+      return;
+    }
+    _stopConverting?.call();
+    _sendAsIs(document, state.choices);
   }
 
   /// Changes how the document is to be printed.
@@ -245,6 +403,8 @@ class PrintCubit extends Cubit<PrintState> {
         document: state.document,
         preview: state.preview,
         problem: state.problem,
+        asIs: state.asIs,
+        converted: state.converted,
         choices: fitted(
           choices.copyWith(pageRanges: () => state.choices.pageRanges),
           _printer,
@@ -257,11 +417,16 @@ class PrintCubit extends Cubit<PrintState> {
   Future<void> print() async {
     final document = state.document;
     final preview = state.preview;
-    if (state.step != PrintStep.ready || document == null || preview == null) {
+    final asIs = state.asIs;
+    if (state.step != PrintStep.ready ||
+        document == null ||
+        (preview == null && !asIs)) {
       return;
     }
     emit(state._with(step: PrintStep.printing));
 
+    // A file sent as it is has no pages the app knows of.
+    final pageCount = asIs ? null : preview?.pageCount;
     final choices = state.choices;
     final Job job;
     try {
@@ -272,7 +437,7 @@ class PrintCubit extends Cubit<PrintState> {
             printerId: _printer.id,
             title: document.name,
             choices: choices,
-            pageCount: preview.pageCount,
+            pageCount: pageCount,
             connectionId: _printer.connections.firstOrNull?.id,
           );
     } on ApiException catch (error) {
@@ -288,8 +453,11 @@ class PrintCubit extends Cubit<PrintState> {
         mimeType: document.mimeType,
         length: document.length,
         open: document.open,
-        pageCount: preview.pageCount,
-        rasterise: (page) => _documents.renderer.rasterise(document, page),
+        pageCount: pageCount,
+        rasterise: asIs
+            ? null
+            : (page) => _documents.renderer.rasterise(document, page),
+        asIs: asIs,
       ),
       request: PrintRequest(
         copies: choices.copies,
@@ -299,7 +467,7 @@ class PrintCubit extends Cubit<PrintState> {
         tray: choices.tray,
         mediaType: choices.mediaType,
         quality: choices.quality,
-        pageRanges: choices.pageRanges,
+        pageRanges: asIs ? null : choices.pageRanges,
         orientation: choices.orientation,
         collate: choices.collate,
       ),
@@ -317,7 +485,7 @@ class PrintCubit extends Cubit<PrintState> {
       last = progress;
       if (!isClosed) emit(state._with(progress: progress));
 
-      final update = _record(progress, print, preview.pageCount);
+      final update = _record(progress, print, pageCount);
       // Each connection tried is recorded; a repeat of the same is not.
       final key = '${update?.status} ${update?.connectionId}';
       if (update != null && key != recorded) {
@@ -384,12 +552,18 @@ class PrintCubit extends Cubit<PrintState> {
     }
   }
 
+  @override
+  Future<void> close() {
+    _stopConverting?.call();
+    return super.close();
+  }
+
   /// What to tell the backend about a step, or null for a step that
   /// changes nothing in the job's record.
   static JobUpdate? _record(
     PrintProgress progress,
     PrinterPrint print,
-    int pageCount,
+    int? pageCount,
   ) {
     final connectionId = print.connectionIdOf(progress.connection);
     return switch (progress.stage) {

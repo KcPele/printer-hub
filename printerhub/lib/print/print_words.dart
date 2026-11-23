@@ -75,12 +75,18 @@ abstract final class PrintWords {
     ];
   }
 
-  /// Why a print did not finish.
-  static String failure(AppLocalizations l10n, PrintProgress? progress) {
+  /// Why a print did not finish. [sentAsIs] is the name of a file sent
+  /// to the printer untouched, so a refusal can say what kind it was.
+  static String failure(
+    AppLocalizations l10n,
+    PrintProgress? progress, {
+    String? sentAsIs,
+  }) {
     return failureOf(
       l10n,
       code: progress?.errorCode,
       said: progress?.errorMessage,
+      sentAsIs: sentAsIs,
     );
   }
 
@@ -90,8 +96,13 @@ abstract final class PrintWords {
     AppLocalizations l10n, {
     required String? code,
     String? said,
+    String? sentAsIs,
   }) {
+    final ending = _ending(sentAsIs);
     return switch (code) {
+      'print.format_not_supported' when ending != null => l10n.printFailedKind(
+        ending,
+      ),
       'print.unreachable' => l10n.printFailedUnreachable,
       'print.needs_password' => l10n.printFailedNeedsPassword,
       'print.not_available' => l10n.printFailedNotAvailable,
@@ -107,5 +118,14 @@ abstract final class PrintWords {
       ),
       _ => l10n.printFailedRefused,
     };
+  }
+
+  /// The ending of a file's [name], as `zip` for `Photos.zip`; null for a
+  /// name with none.
+  static String? _ending(String? name) {
+    if (name == null) return null;
+    final dot = name.lastIndexOf('.');
+    if (dot < 0 || dot == name.length - 1) return null;
+    return name.substring(dot + 1).toLowerCase();
   }
 }

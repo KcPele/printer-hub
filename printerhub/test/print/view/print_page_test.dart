@@ -7,10 +7,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:preferences_repository/preferences_repository.dart';
 import 'package:printer_protocols/printer_protocols.dart';
 import 'package:printer_protocols/testing.dart';
 import 'package:printerhub/print/print.dart';
 import 'package:printerhub/printers/printers.dart';
+import 'package:printerhub/workspace/cubit/features_cubit.dart';
 
 import '../../helpers/helpers.dart';
 
@@ -47,18 +49,41 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     String printerId = 'printer-1',
+    PreferencesRepository? preferences,
   }) async {
     final listed = await tester.runAsync(() => backend.printers.list(_org));
     printers.emit(
       PrintersState(status: PrintersStatus.ready, printers: listed!),
     );
+    // What the workspace has switched on is known before the screen opens.
+    final features = FeaturesCubit(
+      organizationsRepository: backend.organizations,
+      organizationId: _org,
+      organizationChanges: const Stream.empty(),
+    );
+    addTearDown(features.close);
+    await tester.runAsync(features.load);
     await tester.pumpApp(
       PrintPage(printerId: printerId),
       backend: backend,
       printersCubit: printers,
+      featuresCubit: features,
+      preferencesRepository: preferences,
       router: router,
     );
     await tester.pumpAndSettle();
+  }
+
+  /// Lets the phone's files be read and written, and the clock move on,
+  /// until a conversion or a print of a file on the phone has had time to
+  /// end.
+  Future<void> letFilesMove(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+    }
   }
 
   Future<void> chooseFile(WidgetTester tester) async {
@@ -160,16 +185,159 @@ void main() {
       expect(find.text('1 page'), findsOneWidget);
     });
 
-    testWidgets('takes a file the phone cannot draw, with no page count', (
-      tester,
-    ) async {
-      backend.picker.next = pickedPdf(name: 'Budget.xlsx');
+    testWidgets('offers to send a file the phone cannot draw as it is, '
+        'with no page count or pages to choose', (tester) async {
+      backend.picker.next = pickedPdf(name: 'Photos.zip');
       await pump(tester);
 
       await chooseFile(tester);
 
-      expect(find.text('Budget.xlsx'), findsOneWidget);
+      expect(find.text('Photos.zip'), findsOneWidget);
       expect(find.textContaining('page'), findsNothing);
+      expect(find.text('Pages'), findsNothing);
+      expect(
+        find.text('This printer may not print this kind of file.'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Print'), findsNothing);
+
+      await press(tester, 'Send anyway');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Printed'), findsOneWidget);
+      expect(backend.jobList.single['page_count'], isNull);
+    });
+
+    testWidgets('says what kind of file the printer would not take', (
+      tester,
+    ) async {
+      backend
+        ..picker.next = pickedPdf(name: 'Photos.ZIP')
+        ..printerRefuses = IppStatus.clientErrorDocumentFormatNotSupported;
+      await pump(tester);
+      await chooseFile(tester);
+
+      await press(tester, 'Send anyway');
+      await tester.pumpAndSettle();
+
+      expect(find.text("The printer doesn't print .zip files."), findsOne);
+      expect(find.text("Use your phone's print dialog"), findsNothing);
+    });
+
+    group('an Office file', () {
+      setUp(() {
+        backend
+          ..features = {'office_convert': true}
+          ..picker.next = pickedPdfFile(backend.scans, name: 'Budget.docx');
+      });
+
+      testWidgets('is sent as it is where the workspace converts nothing', (
+        tester,
+      ) async {
+        backend.features = {};
+        await pump(tester);
+
+        await chooseFile(tester);
+
+        expect(find.text('Make a PDF on our server?'), findsNothing);
+        expect(find.text('Send anyway'), findsOneWidget);
+      });
+
+      testWidgets('asks first, and is sent as it is when that is the answer', (
+        tester,
+      ) async {
+        await pump(tester);
+
+        await chooseFile(tester);
+        expect(find.text('Make a PDF on our server?'), findsOneWidget);
+        await tester.tap(find.text('Send as it is'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Budget.docx'), findsOneWidget);
+        expect(find.text('Send anyway'), findsOneWidget);
+        expect(backend.conversionList, isEmpty);
+      });
+
+      testWidgets('is left where it was when the question is put away', (
+        tester,
+      ) async {
+        await pump(tester);
+
+        await chooseFile(tester);
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Make a PDF on our server?'), findsNothing);
+        expect(find.text('Choose a file'), findsOneWidget);
+        expect(backend.conversionList, isEmpty);
+      });
+
+      testWidgets('is made into a PDF once agreed to, and printed as one', (
+        tester,
+      ) async {
+        final preferences = emptyPreferences();
+        await pump(tester, preferences: preferences);
+
+        await chooseFile(tester);
+        await tester.tap(find.text('Convert'));
+        await tester.pump();
+        expect(
+          find.text('Making a PDF so any printer can print it…'),
+          findsOne,
+        );
+        await letFilesMove(tester);
+
+        expect(preferences.convertAgreed, isTrue);
+        expect(find.text('Budget.pdf'), findsOneWidget);
+        expect(find.text('2 pages'), findsOneWidget);
+        expect(find.text('Send anyway'), findsNothing);
+
+        await press(tester, 'Print');
+        await letFilesMove(tester);
+        expect(find.text('Printed'), findsOneWidget);
+        expect(backend.jobList.single['title'], 'Budget.pdf');
+      });
+
+      testWidgets('is converted without asking once agreed to before, and '
+          'says why when it cannot be', (tester) async {
+        backend.fail(
+          'POST /organizations/$_org/conversions',
+          403,
+          'conversion.disabled',
+        );
+        await pump(tester, preferences: emptyPreferences(convertAgreed: true));
+
+        await tester.tap(find.text('Choose a file'));
+        await letFilesMove(tester);
+
+        expect(find.text('Make a PDF on our server?'), findsNothing);
+        expect(find.text("This file can't be converted here."), findsOne);
+        expect(find.text('Send anyway'), findsOneWidget);
+      });
+
+      testWidgets('can be sent as it is while it is being converted', (
+        tester,
+      ) async {
+        final answer = Completer<FakeResponse>();
+        backend.routes['POST /organizations/$_org/conversions'] = (_) =>
+            answer.future;
+        await pump(tester, preferences: emptyPreferences(convertAgreed: true));
+
+        await tester.tap(find.text('Choose a file'));
+        await letFilesMove(tester);
+        expect(
+          find.text('Making a PDF so any printer can print it…'),
+          findsOne,
+        );
+
+        await tester.tap(find.text('Send as it is instead'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Send anyway'), findsOneWidget);
+        expect(find.textContaining("can't be converted"), findsNothing);
+        answer.complete(FakeResponse.problem(403, 'conversion.disabled'));
+        await letFilesMove(tester);
+      });
     });
 
     testWidgets('says when the file cannot be read', (tester) async {

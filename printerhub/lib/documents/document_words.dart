@@ -47,6 +47,7 @@ abstract final class DocumentWords {
       DocumentSources.bookPages => l10n.toolsBook,
       DocumentSources.lockedPdf => l10n.toolsLock,
       DocumentSources.searchablePdf => l10n.toolsSearchable,
+      DocumentSources.convertedPdf => l10n.documentSourceConvertedPdf,
       _ => l10n.documentSourceOther,
     };
   }

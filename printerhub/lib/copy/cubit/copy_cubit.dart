@@ -135,9 +135,13 @@ class CopyCubit extends Cubit<CopyState> {
        _print = PrintCubit(
          printersRepository: printersRepository,
          jobsRepository: jobsRepository,
+         documentsRepository: documentsRepository,
          documents: documents,
+         keep: library.keeper(organizationId),
          organizationId: organizationId,
          printer: printer,
+         // A copy prints a scan, a PDF: there is nothing to convert.
+         canConvert: false,
        ),
        super(const CopyState()) {
     _scanning = _scan.stream.listen((scan) {

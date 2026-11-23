@@ -49,6 +49,34 @@ void main() {
       }
     });
 
+    test('says why a file could not be made into a PDF', () {
+      final expected = {
+        'conversion.busy':
+            'Another file is being converted. Try again in a moment.',
+        'conversion.password_protected': 'This file is locked with a password.',
+        'conversion.unreadable': "This file couldn't be read.",
+        'conversion.timed_out': 'This file took too long to convert.',
+        'conversion.too_large': 'Files can be at most 50 MB.',
+        'conversion.unreachable': l10n.errorUnreachable,
+        for (final code in const [
+          'conversion.disabled',
+          'conversion.unsupported_type',
+          'conversion.storage_local_only',
+          'conversion.upload_missing',
+          'conversion.size_mismatch',
+          'conversion.transfer',
+          'conversion.failed',
+          'conversion.something_new',
+        ])
+          code: "This file can't be converted here.",
+      };
+
+      for (final MapEntry(key: code, value: message) in expected.entries) {
+        expect(conversionMessage(l10n, code), message, reason: code);
+        expect(errorMessage(l10n, problem(code)), message, reason: code);
+      }
+    });
+
     test('names the first rejected field of an invalid request', () {
       final invalid = problem(
         'request.validation_failed',

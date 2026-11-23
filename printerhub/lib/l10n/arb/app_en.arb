@@ -4106,5 +4106,59 @@
     "signPictureUnreadable": "No signature could be found in that photo. Sign on plain white paper in dark ink, and take the photo in good light.",
     "@signPictureUnreadable": {
         "description": "Shown when a photo of a signature could not be used"
+    },
+    "documentSourceConvertedPdf": "To PDF",
+    "@documentSourceConvertedPdf": {
+        "description": "A document made into a PDF from an Office file"
+    },
+    "printConverting": "Making a PDF so any printer can print it…",
+    "@printConverting": {
+        "description": "Shown while a file is converted to PDF before printing"
+    },
+    "printConvertingAsIs": "Send as it is instead",
+    "@printConvertingAsIs": {
+        "description": "Button that stops converting and sends the file to the printer untouched"
+    },
+    "printAsIsNote": "This printer may not print this kind of file.",
+    "@printAsIsNote": {
+        "description": "Shown above a file that will be sent to the printer untouched"
+    },
+    "printSendAnyway": "Send anyway",
+    "@printSendAnyway": {
+        "description": "Button that sends a file the printer may not print"
+    },
+    "errorConversionBusy": "Another file is being converted. Try again in a moment.",
+    "@errorConversionBusy": {
+        "description": "Why a file was not converted to PDF"
+    },
+    "errorConversionPasswordProtected": "This file is locked with a password.",
+    "@errorConversionPasswordProtected": {
+        "description": "Why a file was not converted to PDF"
+    },
+    "errorConversionUnreadable": "This file couldn't be read.",
+    "@errorConversionUnreadable": {
+        "description": "Why a file was not converted to PDF"
+    },
+    "errorConversionTimedOut": "This file took too long to convert.",
+    "@errorConversionTimedOut": {
+        "description": "Why a file was not converted to PDF"
+    },
+    "errorConversionTooLarge": "Files can be at most 50 MB.",
+    "@errorConversionTooLarge": {
+        "description": "Why a file was not converted to PDF"
+    },
+    "errorConversionFailed": "This file can't be converted here.",
+    "@errorConversionFailed": {
+        "description": "Why a file was not converted to PDF"
+    },
+    "printFailedKind": "The printer doesn't print .{ending} files.",
+    "@printFailedKind": {
+        "description": "Why a file sent as it is did not print",
+        "placeholders": {
+            "ending": {
+                "type": "String",
+                "example": "zip"
+            }
+        }
     }
 }

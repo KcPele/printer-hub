@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:app_ui/app_ui.dart';
+import 'package:documents_repository/documents_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jobs_repository/jobs_repository.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:preferences_repository/preferences_repository.dart';
+import 'package:printerhub/convert/convert.dart';
 import 'package:printerhub/errors/error_messages.dart';
 import 'package:printerhub/l10n/l10n.dart';
+import 'package:printerhub/library/library.dart';
 import 'package:printerhub/print/cubit/presets_cubit.dart';
 import 'package:printerhub/print/cubit/print_cubit.dart';
 import 'package:printerhub/print/documents.dart';
@@ -15,6 +19,7 @@ import 'package:printerhub/print/widgets/print_options.dart';
 import 'package:printerhub/print/widgets/print_presets.dart';
 import 'package:printerhub/printers/cubit/printers_cubit.dart';
 import 'package:printerhub/session/session.dart';
+import 'package:printerhub/workspace/cubit/features_cubit.dart';
 import 'package:printers_repository/printers_repository.dart';
 
 /// Prints a document on one printer: choose it, say how, and follow it.
@@ -49,9 +54,16 @@ class PrintPage extends StatelessWidget {
             final cubit = PrintCubit(
               printersRepository: context.read<PrintersRepository>(),
               jobsRepository: context.read<JobsRepository>(),
+              documentsRepository: context.read<DocumentsRepository>(),
               documents: context.read<PrintDocuments>(),
+              keep: context.read<Library>().keeper(organizationId),
               organizationId: organizationId,
               printer: printer,
+              // Off where the workspace keeps files on the phone, or keeps
+              // none in the account.
+              canConvert: context.read<FeaturesCubit>().enabled(
+                'office_convert',
+              ),
               retryOf: retryOf,
             );
             final handed = document;
@@ -74,15 +86,46 @@ class PrintPage extends StatelessWidget {
           },
         ),
       ],
-      child: BlocListener<PresetsCubit, PresetsState>(
-        listenWhen: (previous, current) => !previous.loaded && current.loaded,
-        listener: (context, _) {
-          final usual = context.read<PresetsCubit>().standard?.print;
-          if (usual != null) context.read<PrintCubit>().startFrom(usual);
-        },
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<PresetsCubit, PresetsState>(
+            listenWhen: (previous, current) =>
+                !previous.loaded && current.loaded,
+            listener: (context, _) {
+              final usual = context.read<PresetsCubit>().standard?.print;
+              if (usual != null) context.read<PrintCubit>().startFrom(usual);
+            },
+          ),
+          BlocListener<PrintCubit, PrintState>(
+            listenWhen: (previous, current) =>
+                previous.step != PrintStep.deciding &&
+                current.step == PrintStep.deciding,
+            listener: (context, _) => unawaited(_decide(context)),
+          ),
+        ],
         child: PrintView(printer: printer),
       ),
     );
+  }
+
+  /// Asks, unless it was agreed to before, whether an Office file may go
+  /// to the server to be made into a PDF. With no answer, nothing happens:
+  /// another file can be chosen, or the screen left.
+  static Future<void> _decide(BuildContext context) async {
+    final cubit = context.read<PrintCubit>();
+    if (context.read<PreferencesRepository>().convertAgreed) {
+      await cubit.convert();
+      return;
+    }
+    final answer = await askToConvert(context, inPrint: true);
+    switch (answer) {
+      case ConvertAnswer.convert:
+        await cubit.convert();
+      case ConvertAnswer.asIs:
+        cubit.sendAsIs();
+      case null:
+        break;
+    }
   }
 }
 
@@ -104,7 +147,10 @@ class PrintView extends StatelessWidget {
         appBar: AppBar(title: Text(context.l10n.printTitle)),
         body: SafeArea(
           child: switch (step) {
-            PrintStep.choosing || PrintStep.reading => const _Choose(),
+            PrintStep.choosing ||
+            PrintStep.reading ||
+            PrintStep.deciding => const _Choose(),
+            PrintStep.converting => const _Converting(),
             PrintStep.ready => _Ready(printer: printer),
             PrintStep.printing => const _Printing(),
             PrintStep.finished => const _Finished(),
@@ -167,6 +213,41 @@ class _Choose extends StatelessWidget {
             label: l10n.printChooseAction,
             loading: state.step == PrintStep.reading,
             onPressed: context.read<PrintCubit>().choose,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Converting extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+
+    return SingleChildScrollView(
+      padding: _padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: AppSpacing.xxl),
+          const Center(
+            child: AppIllustration(AppIllustrations.phonePrint, height: 180),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          const Center(child: CircularProgressIndicator()),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            l10n.printConverting,
+            style: context.textTheme.titleLarge,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+          OutlinedButton(
+            onPressed: context.read<PrintCubit>().sendAsIs,
+            child: Text(l10n.printConvertingAsIs),
           ),
         ],
       ),
@@ -269,12 +350,26 @@ class _ReadyState extends State<_Ready> {
                 pageCount: preview?.pageCount ?? 1,
               ),
             ),
+            if (state.converted case final code?) ...[
+              const SizedBox(height: AppSpacing.lg),
+              AppNotice(
+                status: AppStatus.info,
+                message: conversionMessage(l10n, code),
+              ),
+            ],
+            if (state.asIs) ...[
+              const SizedBox(height: AppSpacing.lg),
+              AppNotice(status: AppStatus.warning, message: l10n.printAsIsNote),
+            ],
             if (state.error != null) ...[
               const SizedBox(height: AppSpacing.lg),
               AppNotice(message: errorMessage(l10n, state.error)),
             ],
             const SizedBox(height: AppSpacing.xl),
-            AppSubmitButton(label: l10n.printAction, onPressed: _print),
+            AppSubmitButton(
+              label: state.asIs ? l10n.printSendAnyway : l10n.printAction,
+              onPressed: _print,
+            ),
           ],
         ),
       ),
@@ -343,6 +438,7 @@ class _Finished extends StatelessWidget {
     final cubit = context.read<PrintCubit>();
     final state = context.watch<PrintCubit>().state;
     final progress = state.progress;
+    final sentAsIs = state.asIs ? state.document?.name : null;
 
     final (status, icon, title, body) = switch (progress?.stage) {
       _ when state.handedToSystem => (
@@ -367,13 +463,13 @@ class _Finished extends StatelessWidget {
         AppStatus.warning,
         Icons.help_outline,
         l10n.printUnknownTitle,
-        PrintWords.failure(l10n, progress),
+        PrintWords.failure(l10n, progress, sentAsIs: sentAsIs),
       ),
       PrintStage.failed => (
         AppStatus.error,
         Icons.error_outline,
         l10n.printFailedTitle,
-        PrintWords.failure(l10n, progress),
+        PrintWords.failure(l10n, progress, sentAsIs: sentAsIs),
       ),
       // The printer still has it, and the app has stopped watching.
       _ => (

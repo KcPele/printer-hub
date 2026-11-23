@@ -100,6 +100,7 @@ extension PumpApp on WidgetTester {
     TestBackend? backend,
     SessionCubit? sessionCubit,
     PrintersCubit? printersCubit,
+    FeaturesCubit? featuresCubit,
     GoRouter? router,
   }) async {
     final preferences = preferencesRepository ?? emptyPreferences();
@@ -131,12 +132,14 @@ extension PumpApp on WidgetTester {
       signedInChanges: const Stream.empty(),
     );
     addTearDown(unread.close);
-    final features = FeaturesCubit(
-      organizationsRepository: api.organizations,
-      organizationId: session.state.organization?.id,
-      organizationChanges: const Stream.empty(),
-    );
-    addTearDown(features.close);
+    final features =
+        featuresCubit ??
+        FeaturesCubit(
+          organizationsRepository: api.organizations,
+          organizationId: session.state.organization?.id,
+          organizationChanges: const Stream.empty(),
+        );
+    if (featuresCubit == null) addTearDown(features.close);
     final sync = SyncCubit(
       library: api.library,
       organizationId: session.state.organization?.id,
