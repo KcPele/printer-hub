@@ -302,6 +302,38 @@ void main() {
     expect(find.text('PDF to pictures'), findsNothing);
   });
 
+  testWidgets('offers To PDF for an Office document where the workspace '
+      'converts, and not for a PDF', (tester) async {
+    OpenDocument docx() => OpenDocument(
+      file: pdf().file,
+      name: 'Budget.docx',
+      mimeType: mimeTypeOfName('Budget.docx'),
+    );
+    await pump(tester, docx(), features: {'office_convert': true});
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('To PDF'));
+    await tester.pumpAndSettle();
+
+    final pushed = verify(
+      () => router.push<Object?>(
+        AppRoutes.documentConvert,
+        extra: captureAny(named: 'extra'),
+      ),
+    )..called(1);
+    expect((pushed.captured.single as PickedDocument).name, 'Budget.docx');
+  });
+
+  testWidgets('does not offer To PDF for a PDF, or where it is off', (
+    tester,
+  ) async {
+    await pump(tester, pdf(), features: {'office_convert': true});
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('To PDF'), findsNothing);
+  });
+
   testWidgets('says when it cannot show a document, which can still be '
       'shared', (tester) async {
     await pump(

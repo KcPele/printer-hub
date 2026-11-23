@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:printerhub/errors/error_messages.dart';
 import 'package:printerhub/l10n/l10n.dart';
 import 'package:printerhub/tools/code.dart';
 import 'package:printerhub/tools/made_pages.dart';
@@ -68,6 +69,11 @@ abstract final class ToolWords {
   static String failure(AppLocalizations l10n, String? code) {
     return switch (code) {
       'tools.no_text' => l10n.toolsNoText,
+      'tools.not_office' => l10n.toolsNotOffice,
+      final code? when code.startsWith('conversion.') => conversionMessage(
+        l10n,
+        code,
+      ),
       'tools.too_long' => l10n.toolsTooLong(maxLongPicturePages),
       _ => l10n.toolsUnreadable,
     };

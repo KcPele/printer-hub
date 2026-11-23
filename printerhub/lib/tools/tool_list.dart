@@ -28,6 +28,10 @@ List<Widget> toolTiles(BuildContext context, {bool withScan = true}) {
     (features) => features.enabled('local_ocr'),
   );
 
+  final converts = context.select<FeaturesCubit, bool>(
+    (features) => features.enabled('office_convert'),
+  );
+
   return [
     if (camera && withScan)
       ToolTile(
@@ -48,6 +52,13 @@ List<Widget> toolTiles(BuildContext context, {bool withScan = true}) {
         title: l10n.toolsText,
         body: l10n.toolsTextBody,
         onTap: () => context.push(AppRoutes.extractText),
+      ),
+    if (converts)
+      ToolTile(
+        icon: Icons.picture_as_pdf_outlined,
+        title: l10n.toolsConvert,
+        body: l10n.toolsConvertBody,
+        onTap: () => context.push(AppRoutes.convert),
       ),
     ToolTile(
       icon: Icons.photo_size_select_large_outlined,

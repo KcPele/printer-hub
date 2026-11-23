@@ -91,8 +91,21 @@ void main() {
     verifyNever(() => router.push<Object?>(any()));
   });
 
+  testWidgets('offers To PDF only where the workspace converts', (
+    tester,
+  ) async {
+    backend.features = {'office_convert': true};
+    await pump(tester);
+
+    await tester.scrollUntilVisible(find.text('To PDF'), 120);
+    await tester.tap(find.text('To PDF'));
+    verify(() => router.push<Object?>(AppRoutes.convert)).called(1);
+  });
+
   testWidgets('leaves out what cannot work here', (tester) async {
     await pump(tester);
+
+    expect(find.text('To PDF', skipOffstage: false), findsNothing);
 
     expect(find.text('Scan with your phone'), findsNothing);
     expect(find.text('Extract text'), findsNothing);

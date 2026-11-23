@@ -82,6 +82,9 @@ abstract final class AppRoutes {
 
   /// A PDF's pages as one tall picture.
   static const String pdfToLongPicture = '/tools/long-picture';
+
+  /// An Office file made into a PDF.
+  static const String convert = '/tools/convert';
   static const String printers = '/printers';
   static const String addPrinter = '/printers/add';
   static const String catalogue = '/printers/catalogue';
@@ -118,6 +121,7 @@ abstract final class AppRoutes {
   static const String documentPerSheet = '/activity/documents/per-sheet';
   static const String documentLock = '/activity/documents/lock';
   static const String documentSearchable = '/activity/documents/searchable';
+  static const String documentConvert = '/activity/documents/convert';
 
   /// One job from the history.
   static String job(String id) => '/activity/$id';
@@ -381,6 +385,10 @@ GoRouter createAppRouter({
                     builder: (context, state) =>
                         const PdfPicturesPage(long: true),
                   ),
+                  GoRoute(
+                    path: 'convert',
+                    builder: (context, state) => const ConvertPage(),
+                  ),
                 ],
               ),
             ],
@@ -436,6 +444,12 @@ GoRouter createAppRouter({
                         path: 'long-picture',
                         builder: (context, state) => PdfPicturesPage(
                           long: true,
+                          document: state.extra as PickedDocument?,
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'convert',
+                        builder: (context, state) => ConvertPage(
                           document: state.extra as PickedDocument?,
                         ),
                       ),

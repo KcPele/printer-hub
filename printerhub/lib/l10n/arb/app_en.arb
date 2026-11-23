@@ -3998,6 +3998,30 @@
     "@scanSplitHint": {
         "description": "What splitting a book spread does"
     },
+    "toolsConvert": "To PDF",
+    "@toolsConvert": {
+        "description": "Tool that makes a PDF of a Word, Excel, PowerPoint or text file"
+    },
+    "toolsConvertBody": "Word, Excel and PowerPoint as a PDF",
+    "@toolsConvertBody": {
+        "description": "What the To PDF tool does"
+    },
+    "toolsConvertExplanation": "Choose a Word, Excel, PowerPoint or text file and get a PDF of it. The file is sent to our server to be converted.",
+    "@toolsConvertExplanation": {
+        "description": "What the To PDF tool asks for"
+    },
+    "toolsChooseOffice": "Choose a file",
+    "@toolsChooseOffice": {
+        "description": "Button that opens the phone's file browser for a file to make a PDF of"
+    },
+    "toolsConvertReady": "Your PDF is ready",
+    "@toolsConvertReady": {
+        "description": "Shown when a file has been made into a PDF"
+    },
+    "toolsNotOffice": "Choose a Word, Excel, PowerPoint or text file.",
+    "@toolsNotOffice": {
+        "description": "Shown when the file chosen for the To PDF tool is not one that can be converted"
+    },
     "toolsLock": "Lock a PDF",
     "@toolsLock": {
         "description": "Tool that puts a password on a PDF"

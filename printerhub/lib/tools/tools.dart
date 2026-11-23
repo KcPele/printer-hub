@@ -1,6 +1,7 @@
 export 'code.dart';
 export 'cubit/code_cubit.dart';
 export 'cubit/code_sheet_cubit.dart';
+export 'cubit/convert_cubit.dart';
 export 'cubit/extract_text_cubit.dart';
 export 'cubit/id_photo_cubit.dart';
 export 'cubit/lock_cubit.dart';
@@ -22,6 +23,7 @@ export 'tool_list.dart';
 export 'tool_words.dart';
 export 'tools_output.dart';
 export 'view/code_sheet_page.dart';
+export 'view/convert_page.dart';
 export 'view/extract_text_page.dart';
 export 'view/id_photo_page.dart';
 export 'view/lock_page.dart';

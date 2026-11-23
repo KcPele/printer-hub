@@ -28,4 +28,18 @@ void main() {
       expect(opened.picked.mimeType, opened.mimeType, reason: name);
     }
   });
+
+  test('an Office document is told from what the phone draws', () {
+    OpenDocument of(String name) => OpenDocument(
+      file: File('/nowhere/$name'),
+      name: name,
+      mimeType: mimeTypeOfName(name),
+    );
+    for (final name in ['Budget.docx', 'Notes.txt', 'Slides.odp']) {
+      expect(of(name).isOffice, isTrue, reason: name);
+    }
+    for (final name in ['a.pdf', 'a.jpg', 'a.png', 'a.zip']) {
+      expect(of(name).isOffice, isFalse, reason: name);
+    }
+  });
 }

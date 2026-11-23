@@ -30,6 +30,14 @@ class OpenDocument extends Equatable {
   final String? source;
 
   bool get isPdf => mimeType == 'application/pdf';
+
+  /// A kind the API makes a PDF of: not one the phone draws itself, and
+  /// not one the app does not know.
+  bool get isOffice =>
+      !isPdf &&
+      mimeType != 'image/jpeg' &&
+      mimeType != 'image/png' &&
+      mimeType != 'application/octet-stream';
   bool get isPicture => mimeType.startsWith('image/');
 
   /// This, as the print screen and the tools take a file.

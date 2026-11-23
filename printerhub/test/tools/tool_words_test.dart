@@ -13,6 +13,11 @@ void main() {
       contains('$maxLongPicturePages pages'),
     );
     expect(ToolWords.failure(l10n, 'tools.unreadable'), contains('could not'));
+    expect(ToolWords.failure(l10n, 'tools.not_office'), contains('Word'));
+    expect(
+      ToolWords.failure(l10n, 'conversion.password_protected'),
+      contains('password'),
+    );
     expect(ToolWords.failure(l10n, null), contains('could not'));
   });
 

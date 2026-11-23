@@ -50,12 +50,25 @@ List<DocumentAction> documentTools(
   OpenDocument document,
 ) {
   final l10n = context.l10n;
-  final reads = context.read<FeaturesCubit>().enabled('local_ocr');
+  // Watched: what the workspace has on can be known after this is drawn.
+  final reads = context.select<FeaturesCubit, bool>(
+    (features) => features.enabled('local_ocr'),
+  );
+  final converts = context.select<FeaturesCubit, bool>(
+    (features) => features.enabled('office_convert'),
+  );
   void open(String route) {
     unawaited(context.push(route, extra: document.picked));
   }
 
   return [
+    if (converts && document.isOffice)
+      DocumentAction(
+        icon: Icons.picture_as_pdf_outlined,
+        title: l10n.toolsConvert,
+        body: l10n.toolsConvertBody,
+        onTap: () => open(AppRoutes.documentConvert),
+      ),
     if (document.isPdf || document.isPicture)
       DocumentAction(
         icon: Icons.auto_fix_high_outlined,

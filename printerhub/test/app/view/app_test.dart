@@ -461,6 +461,7 @@ void main() {
           (AppRoutes.documentPerSheet, PagesPerSheetPage),
           (AppRoutes.documentLock, LockPage),
           (AppRoutes.documentSearchable, SearchablePage),
+          (AppRoutes.documentConvert, ConvertPage),
         ]) {
           unawaited(router().push(route, extra: document.picked));
           await tester.pump();
@@ -496,7 +497,7 @@ void main() {
       });
 
       testWidgets('opens each tool from the Tools screen', (tester) async {
-        backend.features = {'local_ocr': true};
+        backend.features = {'local_ocr': true, 'office_convert': true};
         backend.picker
           ..pictures = []
           // Nothing is chosen where a tool asks for a file at once.
@@ -515,6 +516,7 @@ void main() {
           ('Searchable PDF', SearchablePage),
           ('PDF to pictures', PdfPicturesPage),
           ('PDF to long picture', PdfPicturesPage),
+          ('To PDF', ConvertPage),
           ('Merge files', ScanPage),
           ('Pages per sheet', PagesPerSheetPage),
           ('Scan a code', ScanCodePage),
