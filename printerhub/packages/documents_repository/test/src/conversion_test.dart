@@ -226,4 +226,40 @@ void main() {
 
     expect(asks(), asked);
   });
+
+  test('says when the file to send is not there', () async {
+    source.deleteSync();
+
+    final progress = await convert().toList();
+
+    expect((progress.last as ConversionFailed).code, 'conversion.transfer');
+    expect(api.requests, isEmpty);
+  });
+
+  test('does not start the conversion when cancelled while sending', () async {
+    late StreamSubscription<ConversionProgress> subscription;
+    subscription = convert().listen((progress) {
+      if (progress is ConversionSending) unawaited(subscription.cancel());
+    });
+    await Future<void>.delayed(_tick * 30);
+
+    expect(api.requests.map((r) => r.path), [_conversions]);
+    expect(storage.stored.containsKey('/docx'), isTrue);
+  });
+
+  test('does not fetch the PDF when cancelled as it is ready', () async {
+    late StreamSubscription<ConversionProgress> subscription;
+    final inner = api.handler;
+    api.handler = (request) async {
+      final response = await inner(request);
+      if (request.method == 'GET') unawaited(subscription.cancel());
+      return response;
+    };
+    polls = [detail('done', url: 'https://storage.example.com/pdf?s=1')];
+    subscription = convert().listen(null);
+    await Future<void>.delayed(_tick * 30);
+
+    expect(api.requests.where((r) => r.method == 'GET'), hasLength(1));
+    expect(Directory('${directory.path}/conversion-1').existsSync(), isFalse);
+  });
 }

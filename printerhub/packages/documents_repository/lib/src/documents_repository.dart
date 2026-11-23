@@ -285,6 +285,7 @@ class DocumentsRepository {
           method: upload.method,
           headers: upload.headers,
         );
+        if (cancelled) return;
         await apiCall(
           () => _client.api.conversions.startConversion(
             orgId: organizationId,
@@ -311,6 +312,7 @@ class DocumentsRepository {
             report(const ConversionFailed('conversion.failed'));
             break;
           }
+          if (cancelled) break;
           // Under the conversion's own identifier, so two of a name do
           // not meet.
           final folder = Directory('${_directory.path}/${created.id}');
@@ -326,8 +328,12 @@ class DocumentsRepository {
         report(const ConversionFailed('conversion.unreachable'));
       } on TransferFailed {
         report(const ConversionFailed('conversion.transfer'));
+      } on FileSystemException {
+        // The file to send, or the place for the PDF, cannot be used.
+        report(const ConversionFailed('conversion.transfer'));
+      } finally {
+        await controller.close();
       }
-      await controller.close();
     }
 
     controller
