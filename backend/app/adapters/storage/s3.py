@@ -1,5 +1,6 @@
 """S3-compatible storage (AWS S3, MinIO, and similar)."""
 
+from pathlib import Path
 from typing import Any
 
 import boto3
@@ -81,6 +82,24 @@ class S3Storage:
 
     async def delete(self, key: str) -> None:
         await to_thread.run_sync(lambda: self._client.delete_object(Bucket=self._bucket, Key=key))
+
+    async def download_to(self, key: str, path: Path) -> None:
+        def download() -> None:
+            try:
+                self._client.download_file(self._bucket, key, str(path))
+            except ClientError as error:
+                if error.response["Error"]["Code"] in ("404", "NoSuchKey", "NotFound"):
+                    raise FileNotFoundError(key) from error
+                raise
+
+        await to_thread.run_sync(download)
+
+    async def upload_from(self, path: Path, key: str, *, content_type: str) -> None:
+        await to_thread.run_sync(
+            lambda: self._client.upload_file(
+                str(path), self._bucket, key, ExtraArgs={"ContentType": content_type}
+            )
+        )
 
     async def ensure_bucket(self) -> None:
         """Create the bucket with default encryption at rest. For local development.

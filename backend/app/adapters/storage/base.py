@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Protocol
 
 
@@ -34,4 +35,12 @@ class ObjectStorage(Protocol):
 
     async def delete(self, key: str) -> None:
         """Remove the object. Removing a missing object is not an error."""
+        ...
+
+    async def download_to(self, key: str, path: Path) -> None:
+        """Write the object at `key` to a local file. Raises FileNotFoundError when missing."""
+        ...
+
+    async def upload_from(self, path: Path, key: str, *, content_type: str) -> None:
+        """Store a local file at `key`."""
         ...
