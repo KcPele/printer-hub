@@ -67,7 +67,13 @@ service, and **deletable on request**:
 
 - **Personal info:** name, email address (account management).
 - **Files and docs:** documents the person keeps in their account (app
-  functionality).
+  functionality). Also a Word, Excel, PowerPoint, OpenDocument, RTF,
+  text, or CSV file the person chooses to print or to turn into a PDF:
+  sent to our server and **processed there** (app functionality), not
+  shared, and **deleted after processing** (the original as soon as the
+  conversion ends, the PDF an hour after it is made). The app asks once
+  before the first file is sent. The privacy policy section "Files we
+  convert for you" must be live before a build with this ships.
 - **App activity:** print, scan, and copy history (app functionality).
 - **Device or other IDs:** a notification token per phone (app
   functionality).

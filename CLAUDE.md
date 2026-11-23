@@ -110,6 +110,7 @@ A change is done when `make app-check` passes: formatting, `very_good_analysis` 
 - **Notifications belong to the account, not a workspace.** `UnreadCubit` holds the badge's count for the whole app and counts again when someone signs in, when something is read, and when the app returns to the front. Opening a notification moves to the workspace it happened in first.
 - **A file another app hands over arrives through `IncomingDocuments`**, a channel to `SceneDelegate.swift` and `MainActivity.kt` with no plugin between. `IncomingCubit` keeps it until someone is signed in and the printers are known; `App` then asks which printer and opens the print screen. A new kind of file is added in three places: `PickedDocument.mimeType`, `Info.plist`, and the intent filters in `AndroidManifest.xml`.
 - **The file picker and the page renderer are plugins**, kept in `lib/print/platform/` behind `DocumentPicker` and `PageRenderer`, excluded from coverage, with stand-ins in `test/helpers/fake_documents.dart`.
+- **Any file can be printed; an Office file is converted first, after asking once.** `PrintCubit` goes `PrintStep.deciding` (send as it is, or convert) then `converting`, through `DocumentsRepository.convertToPdf`; "send as it is" is `PrintState.asIs`, with no preview. The "To PDF" tool is `ConvertCubit`. `askToConvert` asks once per phone ("Convert" is remembered). Conversion needs `office_convert` and a workspace that keeps documents in the cloud. PDF to Office is not offered.
 - **Three kinds of test reach further than unit tests**, and skip themselves when what they need is not running: `make app-simulator-test` (protocols and probe against the simulator), `make app-smoke` (the API client against a local backend), `make app-live-test` (adding the simulated printer, recording jobs, saving presets, and keeping a document through a real backend and its storage). Run it after changing a repository: it is what catches an app and a backend that disagree. The live tests make accounts on the backend they find, so they run only when asked for this way, never as part of `make app-check`.
 
 ## Working in `frontend/` (the web app)
@@ -157,6 +158,10 @@ Adding a module: create the four files, import the models in `app/models.py`, mo
 - **Secrets.** Connection credentials go through `crypto.encrypt_json` and stay out of every response schema. Log with structlog key-value pairs; the redaction processor keys off names like `password` and `token`, so name sensitive fields accordingly.
 - **Pagination.** List endpoints take `PageParams` and return `Page[Schema]` via `pagination.paginate`.
 - **Idempotency.** A `POST` that creates a job or document reads the `Idempotency-Key` header through `app/core/idempotency.py`.
+
+### Conversions
+
+- **`conversions` is temporary and not a document.** The phone uploads an Office file by a signed link, the worker runs `soffice` one at a time with a time and a memory limit, and the PDF is fetched by a signed link; the phone keeps it through `Library`. The input is deleted when the task ends and the PDF an hour later; the purge cron (every 15 minutes) removes expired ones and fails stuck ones.
 
 ### Migrations
 

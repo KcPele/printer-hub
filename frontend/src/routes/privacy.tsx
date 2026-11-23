@@ -29,7 +29,9 @@ function PrivacyPage() {
 					<li>
 						Printing and scanning happen between your phone and the printer, on
 						your own network. Your pages do not pass through our servers to
-						reach a printer.
+						reach a printer. The one exception is a Word, Excel or PowerPoint
+						file you choose to have made into a PDF, which is sent to our server
+						for that and deleted at once (see "Files we convert for you").
 					</li>
 					<li>
 						Documents you make in the app are kept in your account so you can
@@ -71,6 +73,27 @@ function PrivacyPage() {
 				<p>
 					<strong>Messages to you.</strong> Notifications we have sent you, and
 					whether you have read them.
+				</p>
+			</LegalSection>
+
+			<LegalSection title="Files we convert for you">
+				<p>
+					Most printers cannot print a Word, Excel or PowerPoint file, and a
+					phone cannot lay one out, so our server does it. Only these kinds of
+					file are ever sent: Word, Excel, PowerPoint, OpenDocument, RTF,
+					plain-text and CSV. A file is sent only when you choose to print one
+					or use the "To PDF" tool, and only after the app has asked you first.
+					If you answer "Convert", the app remembers that on that phone. Every
+					other file still goes from your phone to the printer and nowhere else.
+				</p>
+				<p>
+					The file you sent is deleted from our servers as soon as the
+					conversion ends. The PDF made is deleted from our servers an hour
+					after it is made. Your phone keeps that PDF as a document in your
+					account, like any other file the app makes. Conversion is switched off
+					in a workspace that keeps documents on devices only. We do not read
+					these files except to convert them. Turning a PDF into a Word, Excel
+					or PowerPoint file is not offered.
 				</p>
 			</LegalSection>
 
@@ -137,7 +160,10 @@ function PrivacyPage() {
 				</p>
 				<ul>
 					<li>our hosting provider, which runs our servers and database;</li>
-					<li>a file storage service, which holds the documents you keep;</li>
+					<li>
+						a file storage service, which holds the documents you keep and, for
+						up to an hour, a file being converted;
+					</li>
 					<li>
 						Google Firebase Cloud Messaging, which delivers notifications to
 						your phone;

@@ -15,7 +15,8 @@ Sizes are estimates: **S** is a day or two, **M** is several days, **L** is a we
 |---|---|
 | ID card, front and back on one page | Scan screen of a printer with a glass: the "ID card" switch |
 | Extract text | The words of a scan are read on the phone when it is kept in the workspace, and Documents finds it by them |
-| Import files | "Print a file" picks a PDF, JPEG, or PNG. A file shared or opened from another app opens in PrinterHub |
+| Import files | "Print a file" picks any file. A file shared or opened from another app opens in PrinterHub |
+| Office to PDF | Word, Excel, PowerPoint, OpenDocument, RTF, text, and CSV files are made into a PDF when printed, and by the "To PDF" tool. Built 2026-11-23, see `docs/superpowers/specs/2026-11-21-office-to-pdf-design.md`: the `conversions` module on the backend runs LibreOffice in the worker, `DocumentsRepository.convertToPdf` and `ConvertCubit` in the app. The phone asks once before a file is sent; the file is deleted at once, the PDF within an hour. Not run on a phone yet |
 | Scan with the phone's camera | Scan screen, and now Home, with no printer needed. Written and unit-tested; not yet run on a phone |
 | Print what was scanned | "Print it" on a finished scan |
 | Keep, find, rename, delete documents | Documents, under Activity and on Home |
@@ -97,7 +98,7 @@ These are in the scanner app because it sends the document to its own servers. P
 
 | Feature | Why not |
 |---|---|
-| **To Word, To Excel, To PPT** | Rebuilding a document's layout, tables, and slides from a picture is done by a cloud service. Exporting the plain words as a text file is feature 1; a real Word or Excel file is not something the phone can produce well |
+| **PDF to Word, Excel, PPT** | (The other way, Office to PDF, is built: see "What is already in the app".) Rebuilding a document's layout, tables, and slides from a picture is done by a cloud service. Exporting the plain words as a text file is feature 1; a real Word or Excel file is not something the phone can produce well |
 | **Formula** | Recognising handwritten or printed mathematics needs a specialised model that neither platform ships |
 | **Smart erase, Erase marks** | Removing an object and filling in what was behind it needs an image-generation model |
 

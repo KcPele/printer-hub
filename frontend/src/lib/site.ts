@@ -26,4 +26,4 @@ export const SHARE_IMAGE = `${SITE_URL}/og-image.png`;
 export const CONTACT_EMAIL = "support@kcpele.com";
 
 /** The day the privacy policy last changed. */
-export const POLICY_UPDATED = "23 October 2026";
+export const POLICY_UPDATED = "23 November 2026";
