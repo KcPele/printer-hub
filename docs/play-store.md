@@ -71,7 +71,8 @@ service, and **deletable on request**:
   text, or CSV file the person chooses to print or to turn into a PDF:
   sent to our server and **processed there** (app functionality), not
   shared, and **deleted after processing** (the original as soon as the
-  conversion ends, the PDF an hour after it is made). The app asks once
+  conversion finishes, the PDF about an hour after it is made; anything
+  from a conversion that never starts or stops partway, within a day). The app asks once
   before the first file is sent. The privacy policy section "Files we
   convert for you" must be live before a build with this ships.
 - **App activity:** print, scan, and copy history (app functionality).
