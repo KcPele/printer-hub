@@ -19,6 +19,7 @@ from app.core.tasks import get_task_queue
 from app.modules.auth import email_codes
 from app.modules.auth import service as auth
 from app.modules.conversions import service as conversions
+from app.modules.conversions.converter import conversion_slot
 from app.modules.documents import service as documents
 from app.modules.notifications import service as notifications
 from app.modules.organizations import service as organizations
@@ -90,11 +91,24 @@ async def delete_stored_objects(_ctx: dict[str, Any], keys: list[str]) -> None:
 
 
 CONVERT_TIMEOUT_SECONDS = 1800
+# How long a conversion waits before asking again for the one LibreOffice.
+CONVERT_WAIT = timedelta(seconds=10)
 
 
 async def convert_document(_ctx: dict[str, Any], conversion_id: str) -> None:
-    """Make the PDF of an uploaded Office file. Failures are recorded, never retried."""
-    await conversions.run(get_session_factory(), uuid.UUID(conversion_id))
+    """Make the PDF of an uploaded Office file. Failures are recorded, never retried.
+
+    While another conversion has LibreOffice, this one goes back in the queue
+    for a while instead of waiting here: a waiting task would hold one of the
+    worker's slots, and enough of them would hold up email and push.
+    """
+    async with conversion_slot() as taken:
+        if not taken:
+            await get_task_queue().enqueue(
+                conversions.CONVERT_TASK, defer_by=CONVERT_WAIT, conversion_id=conversion_id
+            )
+            return
+        await conversions.run(get_session_factory(), uuid.UUID(conversion_id))
 
 
 async def purge_expired_documents(_ctx: dict[str, Any]) -> int:

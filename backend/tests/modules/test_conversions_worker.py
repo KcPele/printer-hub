@@ -12,9 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app import worker
 from app.adapters.storage.memory import MemoryStorage
 from app.core.config import get_settings
-from app.core.tasks import MemoryTaskQueue
+from app.core.tasks import EnqueuedTask, MemoryTaskQueue
 from app.modules.conversions import service as conversions
-from app.modules.conversions.converter import ConversionFailed, soffice_convert
+from app.modules.conversions.converter import (
+    ConversionFailed,
+    conversion_slot,
+    soffice_convert,
+)
 from app.modules.conversions.models import Conversion, ConversionStatus
 from app.modules.documents import service as documents
 from tests.factories import create_organization, create_user
@@ -365,3 +369,33 @@ async def test_run_names_the_file_by_its_declared_type(
     await conversions.run(session_factory, conversion.id, convert)
 
     assert names == ["document.txt"]
+
+
+async def test_worker_task_waits_its_turn_without_holding_a_worker_slot(
+    session: AsyncSession, storage: MemoryStorage, task_queue: MemoryTaskQueue
+) -> None:
+    conversion = await _conversion(session)
+    storage.put_bytes(conversion.input_key, b"hello")
+    started_at = conversion.started_at
+
+    async with conversion_slot() as taken:
+        assert taken
+        await worker.convert_document({}, str(conversion.id))
+
+    assert task_queue.named(conversions.CONVERT_TASK) == [
+        EnqueuedTask(
+            conversions.CONVERT_TASK,
+            {"conversion_id": str(conversion.id)},
+            defer_by=timedelta(seconds=10),
+        )
+    ]
+    await session.refresh(conversion)
+    assert conversion.status is ConversionStatus.QUEUED
+    assert conversion.started_at == started_at
+
+
+async def test_conversion_slot_is_one_at_a_time() -> None:
+    async with conversion_slot() as first, conversion_slot() as second:
+        assert (first, second) == (True, False)
+    async with conversion_slot() as again:
+        assert again

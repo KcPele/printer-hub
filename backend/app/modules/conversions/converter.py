@@ -6,7 +6,7 @@ import os
 import resource
 import signal
 import tempfile
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 
 import structlog
@@ -56,6 +56,21 @@ class ConversionFailed(Exception):
         self.code = code
 
 
+@contextlib.asynccontextmanager
+async def conversion_slot() -> AsyncIterator[bool]:
+    """The one conversion slot: True with it taken, False when another has it. Never waits."""
+    if _SLOT.locked():
+        yield False
+        return
+    # A free semaphore is taken without yielding to another task, so the
+    # check above and this are one step.
+    await _SLOT.acquire()
+    try:
+        yield True
+    finally:
+        _SLOT.release()
+
+
 def _environment(home: Path) -> dict[str, str]:
     # Only what LibreOffice needs: none of the app's settings, which hold its secrets.
     return {
@@ -83,7 +98,10 @@ def _kill_group(process: asyncio.subprocess.Process) -> None:
 
 
 async def soffice_convert(source: Path, out_dir: Path) -> Path:
-    """Convert `source` into `out_dir` and return the PDF, or raise `ConversionFailed`."""
+    """Convert `source` into `out_dir` and return the PDF, or raise `ConversionFailed`.
+
+    The caller holds `conversion_slot()`: one LibreOffice at a time.
+    """
     settings = get_settings()
     with tempfile.TemporaryDirectory(prefix="printerhub-soffice-") as profile:
         user = Path(profile) / "user"
@@ -102,30 +120,28 @@ async def soffice_convert(source: Path, out_dir: Path) -> Path:
             str(out_dir),
             str(source),
         ]
-        async with _SLOT:
-            # The time limit starts only once this conversion has the slot.
-            process = await asyncio.create_subprocess_exec(
-                *command,
-                stdin=asyncio.subprocess.DEVNULL,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT,
-                start_new_session=True,
-                preexec_fn=_limit_memory(settings.convert_memory_bytes),
-                env=_environment(Path(profile)),
-                cwd=profile,
+        process = await asyncio.create_subprocess_exec(
+            *command,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            start_new_session=True,
+            preexec_fn=_limit_memory(settings.convert_memory_bytes),
+            env=_environment(Path(profile)),
+            cwd=profile,
+        )
+        try:
+            output, _ = await asyncio.wait_for(
+                process.communicate(), settings.convert_timeout_seconds
             )
-            try:
-                output, _ = await asyncio.wait_for(
-                    process.communicate(), settings.convert_timeout_seconds
-                )
-            except TimeoutError:
-                log.warning("conversion_timed_out", seconds=settings.convert_timeout_seconds)
-                raise ConversionFailed("conversion.timed_out") from None
-            finally:
-                # Also on cancellation, and for anything soffice left running.
-                _kill_group(process)
-                with contextlib.suppress(ProcessLookupError):
-                    await process.wait()
+        except TimeoutError:
+            log.warning("conversion_timed_out", seconds=settings.convert_timeout_seconds)
+            raise ConversionFailed("conversion.timed_out") from None
+        finally:
+            # Also on cancellation, and for anything soffice left running.
+            _kill_group(process)
+            with contextlib.suppress(ProcessLookupError):
+                await process.wait()
 
     text = output.decode(errors="replace")
     if "password" in text.lower():
