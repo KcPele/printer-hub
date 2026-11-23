@@ -12,6 +12,7 @@ import 'clients/health_client.dart';
 import 'clients/organizations_client.dart';
 import 'clients/notifications_client.dart';
 import 'clients/audit_client.dart';
+import 'clients/conversions_client.dart';
 import 'clients/documents_client.dart';
 import 'clients/feature_flags_client.dart';
 import 'clients/jobs_client.dart';
@@ -40,6 +41,7 @@ class PrinterHubApi {
   OrganizationsClient? _organizations;
   NotificationsClient? _notifications;
   AuditClient? _audit;
+  ConversionsClient? _conversions;
   DocumentsClient? _documents;
   FeatureFlagsClient? _featureFlags;
   JobsClient? _jobs;
@@ -69,6 +71,9 @@ class PrinterHubApi {
       _notifications ??= NotificationsClient(_dio, baseUrl: _baseUrl);
 
   AuditClient get audit => _audit ??= AuditClient(_dio, baseUrl: _baseUrl);
+
+  ConversionsClient get conversions =>
+      _conversions ??= ConversionsClient(_dio, baseUrl: _baseUrl);
 
   DocumentsClient get documents =>
       _documents ??= DocumentsClient(_dio, baseUrl: _baseUrl);

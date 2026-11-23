@@ -13,6 +13,7 @@ BUILT_IN_FLAGS: dict[str, tuple[bool, str]] = {
     "camera_scan": (True, "Phone-camera document capture."),
     "local_ocr": (True, "On-device OCR."),
     "cloud_documents": (True, "Upload documents to cloud storage, where policy allows."),
+    "office_convert": (True, "Convert Office files to PDF on the server."),
     # Version 2 features (FRD §56). Off until built.
     "scan_to_email": (False, "Send scans by email."),
     "cloud_storage_integrations": (False, "Google Drive, OneDrive, Dropbox, and S3 destinations."),

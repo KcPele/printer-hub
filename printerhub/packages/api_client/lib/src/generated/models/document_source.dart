@@ -40,6 +40,8 @@ enum DocumentSource {
   lockedPdf('locked_pdf'),
   @JsonValue('searchable_pdf')
   searchablePdf('searchable_pdf'),
+  @JsonValue('converted_pdf')
+  convertedPdf('converted_pdf'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

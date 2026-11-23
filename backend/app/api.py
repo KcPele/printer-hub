@@ -8,6 +8,7 @@ from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.capabilities.router import admin_router as capabilities_admin_router
 from app.modules.capabilities.router import router as capabilities_router
+from app.modules.conversions.router import router as conversions_router
 from app.modules.devices.router import router as devices_router
 from app.modules.documents.router import router as documents_router
 from app.modules.feature_flags.router import admin_router as feature_flags_admin_router
@@ -44,6 +45,7 @@ for router in (
     jobs_router,
     presets_router,
     documents_router,
+    conversions_router,
     notifications_router,
     feature_flags_router,
     feature_flags_admin_router,

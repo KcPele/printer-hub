@@ -10,6 +10,7 @@ from app.modules.auth.email_codes import EmailCode
 from app.modules.auth.models import UserSession
 from app.modules.capabilities.models import CapabilityProfile
 from app.modules.connections.models import Connection
+from app.modules.conversions.models import Conversion
 from app.modules.devices.models import Device
 from app.modules.documents.models import Document
 from app.modules.feature_flags.models import FeatureFlag, FeatureFlagOverride
@@ -26,6 +27,7 @@ __all__ = [
     "Base",
     "CapabilityProfile",
     "Connection",
+    "Conversion",
     "Device",
     "Document",
     "EmailCode",

@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     s3_presign_ttl_seconds: int = 15 * 60
     max_document_size_bytes: int = 200 * 1024 * 1024
 
+    # Converting Office files to PDF with LibreOffice (see the conversions module).
+    max_convert_size_bytes: int = 50 * 1024 * 1024
+    convert_timeout_seconds: int = 120
+    convert_memory_bytes: int = 1024 * 1024 * 1024
+    soffice_path: str = "soffice"
+
     # "log" writes emails to the log; "smtp" sends them through any SMTP server.
     email_backend: Literal["log", "smtp", "memory"] = "log"
     email_from: str = "PrinterHub <no-reply@printerhub.local>"

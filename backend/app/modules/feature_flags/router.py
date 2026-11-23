@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Path, status
 from app.core.deps import SessionDep
 from app.core.permissions import Permission
 from app.modules.auth.deps import SuperUser
+from app.modules.conversions import service as conversions
 from app.modules.feature_flags import service
 from app.modules.feature_flags.schemas import (
     FeatureFlagOverrideWrite,
@@ -26,7 +27,11 @@ async def get_feature_flags(
     ctx: Annotated[OrgContext, Depends(require(Permission.ORG_READ))], session: SessionDep
 ) -> ResolvedFlags:
     """Flags as they apply to this organization. Treat a flag that is absent as off."""
-    return ResolvedFlags(flags=await service.resolve(session, ctx.organization.id))
+    flags = await service.resolve(session, ctx.organization.id)
+    # Converting needs server storage, so the app is told only the outcome.
+    if "office_convert" in flags:
+        flags["office_convert"] = conversions.allowed(flags, ctx.settings)
+    return ResolvedFlags(flags=flags)
 
 
 @admin_router.get("")

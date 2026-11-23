@@ -29,6 +29,8 @@ class DocumentSource(enum.StrEnum):
     BOOK_PAGES = "book_pages"
     LOCKED_PDF = "locked_pdf"
     SEARCHABLE_PDF = "searchable_pdf"
+    # An Office file turned into a PDF by the server.
+    CONVERTED_PDF = "converted_pdf"
 
 
 class StorageMode(enum.StrEnum):

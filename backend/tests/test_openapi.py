@@ -75,7 +75,7 @@ def test_idempotency_key_is_required_where_it_is_enforced() -> None:
     }
 
     assert required == {"create_job", "retry_job"}
-    assert optional == {"create_document"}
+    assert optional == {"create_conversion", "create_document"}
 
 
 def test_replayed_creates_describe_their_body() -> None:
