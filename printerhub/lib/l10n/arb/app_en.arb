@@ -2172,6 +2172,22 @@
     "@documentSend": {
         "description": "Menu entry and button that hand a document to the share sheet"
     },
+    "documentDownload": "Download",
+    "@documentDownload": {
+        "description": "Menu entry and action that save a copy of a document on the phone, such as in Downloads"
+    },
+    "documentDownloadBody": "Save a copy on this phone",
+    "@documentDownloadBody": {
+        "description": "Under the Download action in the list of what can be done with an open document"
+    },
+    "documentDownloaded": "Saved on your phone",
+    "@documentDownloaded": {
+        "description": "Shown when a copy of a document was saved on the phone"
+    },
+    "documentDownloadFailed": "It could not be saved. Try again.",
+    "@documentDownloadFailed": {
+        "description": "Shown when saving a copy of a document on the phone failed"
+    },
     "documentRename": "Rename",
     "@documentRename": {
         "description": "Menu entry and dialog title for renaming a document"

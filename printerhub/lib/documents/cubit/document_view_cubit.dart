@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
+import 'package:printerhub/documents/cubit/documents_cubit.dart';
 import 'package:printerhub/documents/document_sources.dart';
 import 'package:printerhub/documents/open_document.dart';
 import 'package:printerhub/library/library.dart';
@@ -16,6 +17,7 @@ class DocumentViewState extends Equatable {
     this.status = DocumentViewStatus.loading,
     this.pages = const [],
     this.keeping = false,
+    this.saved,
   });
 
   /// The document that is open. It changes when a picture is changed and
@@ -29,11 +31,16 @@ class DocumentViewState extends Equatable {
   /// True while a picture that was changed is being kept.
   final bool keeping;
 
+  /// What came of the copy last saved on the phone. Set only in the state
+  /// right after it, so it is said once.
+  final SaveOutcome? saved;
+
   @override
   List<Object?> get props => [
     document,
     status,
     keeping,
+    saved,
     [for (final page in pages) page.path],
   ];
 }
@@ -188,6 +195,30 @@ class DocumentViewCubit extends Cubit<DocumentViewState> {
     } on FileSystemException {
       if (!isClosed) emit(before);
       return false;
+    }
+  }
+
+  /// Asks where to save a copy of the document on the phone, such as
+  /// Downloads.
+  Future<void> download() async {
+    DocumentViewState now(SaveOutcome? saved) => DocumentViewState(
+      document: _document,
+      status: state.status,
+      pages: state.pages,
+      keeping: state.keeping,
+      saved: saved,
+    );
+    // Said once: a second save says it again.
+    if (state.saved != null) emit(now(null));
+    try {
+      final saved = await _sharer.save(
+        _document.file,
+        name: savedName(_document.name, _document.file),
+        mimeType: _document.mimeType,
+      );
+      if (saved && !isClosed) emit(now(SaveOutcome.saved));
+    } on Exception {
+      if (!isClosed) emit(now(SaveOutcome.failed));
     }
   }
 

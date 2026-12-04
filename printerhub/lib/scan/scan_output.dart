@@ -9,10 +9,18 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printerhub/scan/signature.dart';
 import 'package:printers_repository/printers_repository.dart';
 
-/// Hands finished scans to the phone's share sheet, where they can be
-/// saved, sent, or opened in another app.
+/// Hands files to the phone: to its share sheet, where they can be sent
+/// or opened in another app, or to its own "Save as" screen.
 abstract interface class ScanSharer {
   Future<void> share(List<File> files, {required String name});
+
+  /// Asks where to save a copy of [file] on the phone, offering [name].
+  /// True when it was saved, false when the person turned back.
+  Future<bool> save(
+    File file, {
+    required String name,
+    required String mimeType,
+  });
 }
 
 /// Reads the words in scanned pages. It works on the phone: no page

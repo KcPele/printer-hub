@@ -105,17 +105,21 @@ class DocumentsFeedback extends StatelessWidget {
     final l10n = context.l10n;
     return BlocListener<DocumentsCubit, DocumentsState>(
       listenWhen: (previous, current) =>
+          (current.saved != null && previous.saved == null) ||
           (current.fetchFailed && !previous.fetchFailed) ||
           (current.error != null &&
               current.error != previous.error &&
               current.status == DocumentsStatus.ready),
       listener: (context, state) => ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            state.fetchFailed
-                ? l10n.documentFetchFailed
-                : errorMessage(l10n, state.error),
-          ),
+          content: Text(switch (state.saved) {
+            SaveOutcome.saved => l10n.documentDownloaded,
+            SaveOutcome.failed => l10n.documentDownloadFailed,
+            null =>
+              state.fetchFailed
+                  ? l10n.documentFetchFailed
+                  : errorMessage(l10n, state.error),
+          }),
         ),
       ),
       child: child,
@@ -297,7 +301,16 @@ class _Filter extends StatelessWidget {
   }
 }
 
-enum _DocumentAction { open, send, print, rename, share, unshare, delete }
+enum _DocumentAction {
+  open,
+  send,
+  download,
+  print,
+  rename,
+  share,
+  unshare,
+  delete,
+}
 
 /// One document, with what can be done with it: open, print, rename,
 /// share with the workspace, delete.
@@ -331,6 +344,8 @@ class DocumentCard extends StatelessWidget {
         );
       case _DocumentAction.send:
         await cubit.send(document);
+      case _DocumentAction.download:
+        await cubit.download(document);
       case _DocumentAction.print:
         final router = GoRouter.of(context);
         final printer = await choosePrinter(context);
@@ -460,6 +475,11 @@ class DocumentCard extends StatelessWidget {
                 PopupMenuItem(
                   value: _DocumentAction.send,
                   child: Text(l10n.documentSend),
+                ),
+              if (canOpen)
+                PopupMenuItem(
+                  value: _DocumentAction.download,
+                  child: Text(l10n.documentDownload),
                 ),
               if (canOpen && canPrint)
                 PopupMenuItem(

@@ -259,12 +259,32 @@ class FakeLinkOpener implements LinkOpener {
   }
 }
 
-/// Stands in for the phone's share sheet, and keeps what it was handed.
+/// Stands in for the phone's share sheet and "Save as" screen, and keeps
+/// what it was handed.
 class FakeScanSharer implements ScanSharer {
   final List<({List<File> files, String name})> shared = [];
+  final List<({File file, String name, String mimeType})> saved = [];
+
+  /// What `save` answers: false is the person turning back.
+  bool saves = true;
+
+  /// When set, `save` throws it, as a plugin that fails does.
+  Exception? saveError;
 
   @override
   Future<void> share(List<File> files, {required String name}) async {
     shared.add((files: files, name: name));
+  }
+
+  @override
+  Future<bool> save(
+    File file, {
+    required String name,
+    required String mimeType,
+  }) async {
+    final error = saveError;
+    if (error != null) throw error;
+    saved.add((file: file, name: name, mimeType: mimeType));
+    return saves;
   }
 }

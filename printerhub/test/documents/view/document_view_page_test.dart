@@ -254,6 +254,32 @@ void main() {
     expect(backend.sharer.shared, hasLength(1));
   });
 
+  testWidgets('downloads the document from "Do more with it", and says '
+      'so', (tester) async {
+    await pump(tester, pdf());
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Do more with it'), findsOneWidget);
+    await tester.tap(find.text('Download'));
+    await tester.pumpAndSettle();
+
+    expect(backend.sharer.saved, hasLength(1));
+    expect(find.text('Saved on your phone'), findsOneWidget);
+  });
+
+  testWidgets('says when the document could not be saved', (tester) async {
+    backend.sharer.saveError = const FileSystemException('full');
+    await pump(tester, pdf());
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('It could not be saved. Try again.'), findsOneWidget);
+  });
+
   testWidgets('opens each tool on the document, with nothing to choose '
       'again', (tester) async {
     await pump(tester, pdf(), features: {'local_ocr': true});
@@ -272,7 +298,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Do more with it'), findsOneWidget);
       // There are more than the sheet shows at once.
-      await tester.ensureVisible(find.text(tool));
+      await tester.scrollUntilVisible(
+        find.text(tool),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text(tool));
       await tester.pumpAndSettle();
@@ -342,8 +372,13 @@ void main() {
     );
 
     expect(find.text('This document cannot be shown here'), findsOneWidget);
-    // Nothing the app has works on it.
-    expect(find.text('More'), findsNothing);
+    // No tool works on it, but a copy can still be saved.
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ListTile), findsOneWidget);
+    expect(find.text('Download'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Share'));
     await tester.pump();
 

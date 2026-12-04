@@ -395,6 +395,50 @@ void main() {
       expect(shared.files.single.readAsStringSync(), '%PDF a contract');
     });
 
+    test('fetches the file and saves a copy on the phone', () async {
+      final cubit = await loaded();
+
+      await cubit.download(cubit.state.documents.first);
+
+      final saved = backend.sharer.saved.single;
+      expect(saved.name, 'Contract.pdf');
+      expect(saved.mimeType, 'application/pdf');
+      expect(saved.file.readAsStringSync(), '%PDF a contract');
+      expect(cubit.state.saved, SaveOutcome.saved);
+
+      // A second copy says so again.
+      await cubit.download(cubit.state.documents.first);
+      expect(backend.sharer.saved, hasLength(2));
+      expect(cubit.state.saved, SaveOutcome.saved);
+    });
+
+    test('says nothing when the person turns back from saving', () async {
+      final cubit = await loaded();
+      backend.sharer.saves = false;
+
+      await cubit.download(cubit.state.documents.first);
+
+      expect(cubit.state.saved, isNull);
+    });
+
+    test('says when the copy could not be saved', () async {
+      final cubit = await loaded();
+      backend.sharer.saveError = const FileSystemException('full');
+
+      await cubit.download(cubit.state.documents.first);
+
+      expect(cubit.state.saved, SaveOutcome.failed);
+    });
+
+    test('saves nothing when the file cannot be fetched', () async {
+      final cubit = await loaded();
+
+      await cubit.download(cubit.state.documents.last);
+
+      expect(cubit.state.fetchFailed, isTrue);
+      expect(backend.sharer.saved, isEmpty);
+    });
+
     test('fetches the file alone, to print it', () async {
       final cubit = await loaded();
 

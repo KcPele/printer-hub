@@ -53,6 +53,20 @@ class DocumentsFilter extends Equatable {
   List<Object?> get props => [sources, age];
 }
 
+/// What came of saving a copy of a document on the phone.
+enum SaveOutcome { saved, failed }
+
+/// [name] with [file]'s ending when it has none of its own, so a document
+/// renamed `Receipts` is saved as `Receipts.pdf`.
+String savedName(String name, File file) {
+  if (name.contains('.')) return name;
+  final path = file.path;
+  final dot = path.lastIndexOf('.');
+  return dot < 0 || dot < path.lastIndexOf('/')
+      ? name
+      : '$name${path.substring(dot)}';
+}
+
 class DocumentsState extends Equatable {
   const new({
     this.status = DocumentsStatus.loading,
@@ -64,6 +78,7 @@ class DocumentsState extends Equatable {
     this.error,
     this.busyId,
     this.fetchFailed = false,
+    this.saved,
     this.onPhone = const {},
     this.waiting = const {},
     this.offline = false,
@@ -94,6 +109,10 @@ class DocumentsState extends Equatable {
 
   /// True when a document's file could not be brought onto the phone.
   final bool fetchFailed;
+
+  /// What came of the copy last saved on the phone. Set only in the state
+  /// right after it, so it is said once.
+  final SaveOutcome? saved;
 
   /// The documents whose file this phone has, by identifier. They open
   /// with no network.
@@ -128,6 +147,7 @@ class DocumentsState extends Equatable {
     error,
     busyId,
     fetchFailed,
+    saved,
     onPhone,
     waiting,
     offline,
@@ -466,6 +486,25 @@ class DocumentsCubit extends Cubit<DocumentsState> {
     await _sharer.share([file], name: document.name);
   }
 
+  /// Brings a document's file onto the phone and asks where to save a
+  /// copy of it, such as Downloads.
+  Future<void> download(StoredDocument document) async {
+    final file = await fetch(document);
+    if (file == null || isClosed) return;
+    // Said once: a second save says it again.
+    if (state.saved != null) emit(_with());
+    try {
+      final saved = await _sharer.save(
+        file,
+        name: savedName(document.name, file),
+        mimeType: document.mimeType,
+      );
+      if (saved && !isClosed) emit(_with(saved: SaveOutcome.saved));
+    } on Exception {
+      if (!isClosed) emit(_with(saved: SaveOutcome.failed));
+    }
+  }
+
   /// Brings a document's file onto the phone, to print it. Null when it
   /// could not be fetched; the state then says why.
   Future<File?> fetch(StoredDocument document) async {
@@ -579,6 +618,7 @@ class DocumentsCubit extends Cubit<DocumentsState> {
     ApiException? error,
     String? busyId,
     bool fetchFailed = false,
+    SaveOutcome? saved,
     Map<String, String>? thumbnails,
   }) {
     return DocumentsState(
@@ -591,6 +631,7 @@ class DocumentsCubit extends Cubit<DocumentsState> {
       error: error,
       busyId: busyId,
       fetchFailed: fetchFailed,
+      saved: saved,
       onPhone: state.onPhone,
       waiting: state.waiting,
       offline: state.offline,

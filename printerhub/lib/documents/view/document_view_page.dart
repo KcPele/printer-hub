@@ -5,6 +5,7 @@ import 'package:app_ui/app_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printerhub/documents/cubit/document_view_cubit.dart';
+import 'package:printerhub/documents/cubit/documents_cubit.dart';
 import 'package:printerhub/documents/document_actions.dart';
 import 'package:printerhub/documents/open_document.dart';
 import 'package:printerhub/l10n/l10n.dart';
@@ -92,37 +93,54 @@ class DocumentViewView extends StatelessWidget {
       ),
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(document.name, overflow: TextOverflow.ellipsis),
+    return BlocListener<DocumentViewCubit, DocumentViewState>(
+      listenWhen: (previous, current) =>
+          current.saved != null && previous.saved == null,
+      listener: (context, state) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            state.saved == SaveOutcome.saved
+                ? l10n.documentDownloaded
+                : l10n.documentDownloadFailed,
+          ),
+        ),
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // A changed picture is on its way to being kept.
-            if (state.keeping) const LinearProgressIndicator(),
-            Expanded(
-              child: switch (state.status) {
-                DocumentViewStatus.failed => EmptyState(
-                  illustration: AppIllustrations.private,
-                  title: l10n.documentViewFailedTitle,
-                  message: l10n.documentViewFailedBody,
-                ),
-                _ when state.pages.isEmpty => const Center(
-                  child: CircularProgressIndicator(),
-                ),
-                // One page is shown whole, as a photo is.
-                _ when state.pages.length == 1 => Center(child: page(0)),
-                _ => ListView.separated(
-                  itemCount: state.pages.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.sm),
-                  itemBuilder: (_, index) => page(index),
-                ),
-              },
-            ),
-            _Actions(document: document, onShare: cubit.share),
-          ],
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(document.name, overflow: TextOverflow.ellipsis),
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              // A changed picture is on its way to being kept.
+              if (state.keeping) const LinearProgressIndicator(),
+              Expanded(
+                child: switch (state.status) {
+                  DocumentViewStatus.failed => EmptyState(
+                    illustration: AppIllustrations.private,
+                    title: l10n.documentViewFailedTitle,
+                    message: l10n.documentViewFailedBody,
+                  ),
+                  _ when state.pages.isEmpty => const Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                  // One page is shown whole, as a photo is.
+                  _ when state.pages.length == 1 => Center(child: page(0)),
+                  _ => ListView.separated(
+                    itemCount: state.pages.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: AppSpacing.sm),
+                    itemBuilder: (_, index) => page(index),
+                  ),
+                },
+              ),
+              _Actions(
+                document: document,
+                onShare: cubit.share,
+                onDownload: cubit.download,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -132,16 +150,30 @@ class DocumentViewView extends StatelessWidget {
 /// What can be done with the open document, along the foot of the screen:
 /// the two things done most, and a way to the rest.
 class _Actions extends StatelessWidget {
-  const new({required this.document, required this.onShare});
+  const new({
+    required this.document,
+    required this.onShare,
+    required this.onDownload,
+  });
 
   final OpenDocument document;
   final VoidCallback onShare;
+  final VoidCallback onDownload;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final prints = canPrintDocument(context, document);
-    final tools = documentTools(context, document);
+    // Saving a copy works on every document; the tools follow it.
+    final tools = [
+      DocumentAction(
+        icon: Icons.download_outlined,
+        title: l10n.documentDownload,
+        body: l10n.documentDownloadBody,
+        onTap: onDownload,
+      ),
+      ...documentTools(context, document),
+    ];
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -176,19 +208,17 @@ class _Actions extends StatelessWidget {
                 icon: const Icon(Icons.ios_share),
               ),
             ],
-            if (tools.isNotEmpty) ...[
-              const SizedBox(width: AppSpacing.sm),
-              OutlinedButton.icon(
-                onPressed: () => showModalBottomSheet<void>(
-                  context: context,
-                  showDragHandle: true,
-                  isScrollControlled: true,
-                  builder: (_) => _Tools(tools: tools),
-                ),
-                icon: const Icon(Icons.apps_outlined),
-                label: Text(l10n.documentMore),
+            const SizedBox(width: AppSpacing.sm),
+            OutlinedButton.icon(
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                showDragHandle: true,
+                isScrollControlled: true,
+                builder: (_) => _Tools(tools: tools),
               ),
-            ],
+              icon: const Icon(Icons.apps_outlined),
+              label: Text(l10n.documentMore),
+            ),
           ],
         ),
       ),

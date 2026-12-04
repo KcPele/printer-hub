@@ -291,6 +291,38 @@ void main() {
     expect(backend.sharer.shared.single.files.single.path, document.file.path);
   });
 
+  test('saves a copy of the document on the phone', () async {
+    final document = pdf();
+    final cubit = build(document);
+
+    await cubit.download();
+    expect(backend.sharer.saved.single.name, 'Contract.pdf');
+    expect(backend.sharer.saved.single.file.path, document.file.path);
+    expect(cubit.state.saved, SaveOutcome.saved);
+
+    // Turning back says nothing; a failure says so.
+    backend.sharer.saves = false;
+    await cubit.download();
+    expect(cubit.state.saved, isNull);
+    backend.sharer.saveError = const FileSystemException('full');
+    await cubit.download();
+    expect(cubit.state.saved, SaveOutcome.failed);
+  });
+
+  test('saves a renamed document under its ending', () async {
+    final cubit = build(
+      OpenDocument(
+        file: File('${backend.scans.path}/a.pdf')..writeAsStringSync('%PDF'),
+        name: 'Receipts',
+        mimeType: 'application/pdf',
+      ),
+    );
+
+    await cubit.download();
+
+    expect(backend.sharer.saved.single.name, 'Receipts.pdf');
+  });
+
   test('says nothing once the screen has gone', () async {
     final drawing = build(pdf());
     final loading = drawing.load();

@@ -255,6 +255,32 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
     });
 
+    testWidgets('downloads a document from its menu, and says so', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      await tester.tap(find.byTooltip('Show menu').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Download'));
+      await settle(tester);
+
+      expect(backend.sharer.saved, hasLength(1));
+      expect(find.text('Saved on your phone'), findsOneWidget);
+    });
+
+    testWidgets('says when a download could not be saved', (tester) async {
+      backend.sharer.saveError = const FileSystemException('full');
+      await pump(tester);
+
+      await tester.tap(find.byTooltip('Show menu').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Download'));
+      await settle(tester);
+
+      expect(find.text('It could not be saved. Try again.'), findsOneWidget);
+    });
+
     testWidgets('says when a file cannot be fetched', (tester) async {
       await pump(tester);
 
