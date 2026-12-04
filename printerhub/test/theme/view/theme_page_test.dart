@@ -18,10 +18,31 @@ void main() {
       expect(find.byType(ThemePicker), findsOneWidget);
     });
 
-    testWidgets('looks as the phone does until told otherwise, in every '
-        'theme', (tester) async {
+    testWidgets('is light until told otherwise, even on a dark phone, in '
+        'every theme', (tester) async {
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
       for (final theme in AppTheme.all) {
-        final preferences = emptyPreferences(themeName: theme.id.name);
+        await tester.pumpApp(
+          const ThemePage(),
+          preferencesRepository: emptyPreferences(themeName: theme.id.name),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.element(find.byType(ThemePicker)).colors.background,
+          theme.light.colors.background,
+        );
+      }
+    });
+
+    testWidgets('looks as the phone does when told to, in every theme', (
+      tester,
+    ) async {
+      for (final theme in AppTheme.all) {
+        final preferences = emptyPreferences(
+          themeName: theme.id.name,
+          brightnessName: 'system',
+        );
         addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
         tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;

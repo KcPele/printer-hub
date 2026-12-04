@@ -12,10 +12,10 @@ class BrightnessCubit extends Cubit<ThemeMode> {
 
   final PreferencesRepository _preferencesRepository;
 
-  /// Until someone chooses, the app looks as the phone does.
+  /// Until someone chooses, the app is light, whatever the phone is.
   static ThemeMode _named(String? name) => ThemeMode.values.firstWhere(
     (mode) => mode.name == name,
-    orElse: () => ThemeMode.system,
+    orElse: () => ThemeMode.light,
   );
 
   /// Applies [mode] at once, then saves it.

@@ -30,7 +30,7 @@ Backend-first, mobile-first printer and scanner platform. This repo is a monorep
 
 The user picks a theme in Settings and it applies at once. **Mint is the default.** **One layout, three skins:** every screen is built once and must look right in all three. A theme changes colour, type, shape, and elevation; layout, navigation, and wording stay the same. The files in `design/` are references for each skin's look, not screens to copy.
 
-Each theme has a light and a dark variant: a set of tokens per brightness in `app_ui`, so a screen never asks which is in use. The person chooses light, dark, or as the phone is, on the Theme screen (`BrightnessCubit`); the choice stays on the phone. The table below gives the light values.
+Each theme has a light and a dark variant: a set of tokens per brightness in `app_ui`, so a screen never asks which is in use. The person chooses light, dark, or as the phone is, on the Theme screen (`BrightnessCubit`); it is light until they choose, and the choice stays on the phone. The table below gives the light values.
 
 | | Volt | Indigo | Mint |
 |---|---|---|---|
