@@ -88,7 +88,7 @@ function PrivacyPage() {
 				</p>
 				<p>
 					The file you sent is removed from our servers as soon as the
-					conversion finishes, and the PDF made about an hour after it is made.
+					conversion finishes, and the PDF about an hour after it is made.
 					If a conversion never starts or stops partway, everything is removed
 					within about a day. Until then the conversion's record keeps the
 					file's name, type and size, and it is removed with the files. Your
